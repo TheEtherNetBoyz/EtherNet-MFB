@@ -234,17 +234,26 @@ function(add_mod target_name)
 
         if (APPLE)
             if (_needs_host_link)
-                if (TARGET dusklight)
-                    set(_game_exe "$<TARGET_FILE:dusklight>")
-                    add_dependencies(${target_name} dusklight)
-                elseif (DUSK_GAME_EXE)
-                    _mod_resolve_source_path(_game_exe "${DUSK_GAME_EXE}")
+                if (IOS AND DUSKLIGHT_IOS_GUEST_STUB)
+                    # LiveContainer runs the guest executable as a dylib. Bind
+                    # game imports to that image instead of <main-executable>,
+                    # which refers to LiveContainer itself at runtime.
+                    target_link_libraries(${target_name} PRIVATE "${DUSKLIGHT_IOS_GUEST_STUB}")
+                    set_property(TARGET ${target_name} APPEND PROPERTY LINK_DEPENDS
+                            "${DUSKLIGHT_IOS_GUEST_STUB}")
                 else ()
-                    _mod_download_link_stub(_game_exe)
+                    if (TARGET dusklight)
+                        set(_game_exe "$<TARGET_FILE:dusklight>")
+                        add_dependencies(${target_name} dusklight)
+                    elseif (DUSK_GAME_EXE)
+                        _mod_resolve_source_path(_game_exe "${DUSK_GAME_EXE}")
+                    else ()
+                        _mod_download_link_stub(_game_exe)
+                    endif ()
+                    target_link_options(${target_name} PRIVATE
+                            -Xlinker -bundle_loader -Xlinker "${_game_exe}")
+                    set_property(TARGET ${target_name} APPEND PROPERTY LINK_DEPENDS "${_game_exe}")
                 endif ()
-                target_link_options(${target_name} PRIVATE
-                        -Xlinker -bundle_loader -Xlinker "${_game_exe}")
-                set_property(TARGET ${target_name} APPEND PROPERTY LINK_DEPENDS "${_game_exe}")
             endif ()
             set_target_properties(${target_name} PROPERTIES
                     BUILD_RPATH "@loader_path"
