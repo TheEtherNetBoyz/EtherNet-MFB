@@ -1965,7 +1965,7 @@ SettingsWindow::SettingsWindow(bool prelaunch) : mPrelaunch(prelaunch) {
             });
 
         config_int_select(leftPane, rightPane, getSettings().video.uiScale,
-            "UI Scale", 
+            "UI Scale",
             "Scales the Dusklight interface relative to the display's DPI scale. Has no effect on the game's UI and HUD.",
             50, 200, 25, {}, {}, "%");
 
@@ -2419,6 +2419,8 @@ SettingsWindow::SettingsWindow(bool prelaunch) : mPrelaunch(prelaunch) {
             "Scales the size of the gameplay HUD (hearts, buttons, mini-map, etc.). Does not affect dialog boxes or menus.",
             50, 200, 5,
             [] { return getSettings().game.minimalHUD.getValue(); });
+        addSpeedrunDisabledOption("Increased Draw Distance", getSettings().game.noActorDistanceCull,
+            "Keeps far-away objects from culling, reducing pop-in.");
         addOption("Restore Wii 1.0 Glitches", getSettings().game.restoreWiiGlitches,
             "Restores patched glitches from Wii USA 1.0, the first released version.");
         addOption("PPC Fast InvSqrt", getSettings().game.usePpcFastInvSqrt,
@@ -2515,6 +2517,8 @@ SettingsWindow::SettingsWindow(bool prelaunch) : mPrelaunch(prelaunch) {
             "Map and Midna warps no longer force Wolf Link transformation.");
         addOption("Aiming Reticle", getSettings().game.aimingReticle,
             "Shows the aiming reticle for bow and slingshot.");
+        addOption("No Hit Stun", getSettings().game.noHitStun,
+            "Disables hit stun frames after attacks.");
 
         leftPane.add_section("Speedrunning");
         config_bool_select(leftPane, rightPane, getSettings().game.speedrunMode,
@@ -2695,6 +2699,8 @@ SettingsWindow::SettingsWindow(bool prelaunch) : mPrelaunch(prelaunch) {
             getSettings().game.transformWithoutShadowCrystal,
             "Allow Quick Transform before obtaining the Shadow Crystal.");
 #endif
+        addCheat("Infinite Epona Stamina", getSettings().game.infiniteEponaStamina,
+            "Prevents Epona's stamina from depleting.");
     });
 
     add_tab("Interface", [this](Rml::Element* content) {
