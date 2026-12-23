@@ -1,6 +1,6 @@
 [submodule "extern/aurora"]
 	path = extern/aurora
-	url = https://github.com/matthewdavidrichardanderson/aurora.git
+	url = https://github.com/TheEtherNetBoyz/aurora.git
 	branch = dusk-aspect-ratio
 [submodule "extern/borealis"]
 	path = extern/borealis
