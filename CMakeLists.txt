@@ -92,6 +92,14 @@ set(AURORA_ENABLE_CARD ON CACHE BOOL "Enable CARD API support" FORCE)
 set(AURORA_ENABLE_THP ON CACHE BOOL "Enable THP decoder" FORCE)
 set(AURORA_ENABLE_RMLUI ON CACHE BOOL "Enable RmlUi UI support" FORCE)
 add_subdirectory(extern/aurora EXCLUDE_FROM_ALL)
+# RelWithDebInfo defaults to /Ob1. Allow full inlining in the renderer only: game and JSystem code keep /Ob1
+# so functions that mods hook stay out of line.
+if (MSVC)
+    foreach (_renderer_lib aurora_core aurora_gx)
+        target_compile_options(${_renderer_lib} PRIVATE
+            $<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<CONFIG:RelWithDebInfo>>:/Ob2>)
+    endforeach ()
+endif ()
 target_compile_definitions(aurora_mtx PRIVATE MTX_USE_PS=1)
 target_sources(aurora_mtx PRIVATE ${CMAKE_SOURCE_DIR}/src/dusk/vector_rsqrt.cpp)
 target_include_directories(aurora_mtx PRIVATE ${CMAKE_SOURCE_DIR}/src)
