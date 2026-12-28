@@ -67,6 +67,16 @@ cXyz getRupeeAttachmentPosition(daDitem_c* item, daPy_py_c* player,
     }
 }
 
+// Offsets follow Link's facing, so a setting looks the same whichever way he slides.
+// X is toward his left, Y is up and Z is in front of him.
+void addRupeeOffset(cXyz& position, daPy_py_c* player, int x, int y, int z) {
+    const f32 sine = cM_ssin(player->shape_angle.y);
+    const f32 cosine = cM_scos(player->shape_angle.y);
+    position.x += x * cosine + z * sine;
+    position.y += y;
+    position.z += z * cosine - x * sine;
+}
+
 void applyCustomRupeePosition(daDitem_c* item, daPy_py_c* player) {
     auto& settings = dusk::getSettings().game;
     if (!settings.rupeeSlideRupeeTransformEnabled.getValue()) return;
@@ -75,9 +85,8 @@ void applyCustomRupeePosition(daDitem_c* item, daPy_py_c* player) {
     item->current.pos = getRupeeAttachmentPosition(item, player, attachment, false);
     s_worldRupeeActor = item;
     s_worldRupeeMode = attachment;
-    item->current.pos.x += settings.rupeeSlideRupeeOffsetX.getValue();
-    item->current.pos.y += settings.rupeeSlideRupeeOffsetY.getValue();
-    item->current.pos.z += settings.rupeeSlideRupeeOffsetZ.getValue();
+    addRupeeOffset(item->current.pos, player, settings.rupeeSlideRupeeOffsetX.getValue(),
+        settings.rupeeSlideRupeeOffsetY.getValue(), settings.rupeeSlideRupeeOffsetZ.getValue());
 }
 
 s16 degreesToAngle(int degrees) {
@@ -525,9 +534,18 @@ void daDitem_c::set_mtx_at(J3DModel* model, const cXyz& position) {
     cXyz modelScale = scale;
 #if TARGET_PC
     const auto& settings = dusk::getSettings().game;
-    const bool customize = settings.rupeeSlideRupeeTransformEnabled.getValue();
+    const bool duplicate = model == mpDuplicateModel;
+    const bool customize = duplicate || settings.rupeeSlideRupeeTransformEnabled.getValue();
+    const auto& scaleSetting =
+        duplicate ? settings.rupeeSlideRupeeDuplicateScale : settings.rupeeSlideRupeeScale;
+    const auto& rotationX = duplicate ? settings.rupeeSlideRupeeDuplicateRotationX :
+                                        settings.rupeeSlideRupeeRotationX;
+    const auto& rotationY = duplicate ? settings.rupeeSlideRupeeDuplicateRotationY :
+                                        settings.rupeeSlideRupeeRotationY;
+    const auto& rotationZ = duplicate ? settings.rupeeSlideRupeeDuplicateRotationZ :
+                                        settings.rupeeSlideRupeeRotationZ;
     if (customize) {
-        modelScale *= settings.rupeeSlideRupeeScale.getValue() / 100.0f;
+        modelScale *= scaleSetting.getValue() / 100.0f;
     }
 #endif
     model->setBaseScale(modelScale);
@@ -535,14 +553,14 @@ void daDitem_c::set_mtx_at(J3DModel* model, const cXyz& position) {
     mDoMtx_stack_c::transS(position.x, position.y, position.z);
 #if TARGET_PC
     if (customize) {
-        mDoMtx_stack_c::XrotM(degreesToAngle(settings.rupeeSlideRupeeRotationX.getValue()));
+        mDoMtx_stack_c::XrotM(degreesToAngle(rotationX.getValue()));
     }
 #endif
     mDoMtx_stack_c::YrotM(current.angle.y);
 #if TARGET_PC
     if (customize) {
-        mDoMtx_stack_c::YrotM(degreesToAngle(settings.rupeeSlideRupeeRotationY.getValue()));
-        mDoMtx_stack_c::ZrotM(degreesToAngle(settings.rupeeSlideRupeeRotationZ.getValue()));
+        mDoMtx_stack_c::YrotM(degreesToAngle(rotationY.getValue()));
+        mDoMtx_stack_c::ZrotM(degreesToAngle(rotationZ.getValue()));
     }
 #endif
     model->setBaseTRMtx(mDoMtx_stack_c::get());
@@ -729,9 +747,10 @@ int daDitem_c::draw() {
         s_duplicateWorldRupeeActor = this;
         s_duplicateWorldRupeeMode =
             settings.rupeeSlideRupeeDuplicateAttachment.getValue();
-        duplicatePosition.x += settings.rupeeSlideRupeeDuplicateOffsetX.getValue();
-        duplicatePosition.y += settings.rupeeSlideRupeeDuplicateOffsetY.getValue();
-        duplicatePosition.z += settings.rupeeSlideRupeeDuplicateOffsetZ.getValue();
+        addRupeeOffset(duplicatePosition, player,
+            settings.rupeeSlideRupeeDuplicateOffsetX.getValue(),
+            settings.rupeeSlideRupeeDuplicateOffsetY.getValue(),
+            settings.rupeeSlideRupeeDuplicateOffsetZ.getValue());
 
         g_env_light.settingTevStruct(14, &duplicatePosition, &tevStr);
         g_env_light.setLightTevColorType_MAJI(mpDuplicateModel, &tevStr);

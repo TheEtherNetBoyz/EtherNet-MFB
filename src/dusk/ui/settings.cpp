@@ -12,6 +12,7 @@
 #include "number_button.hpp"
 #include "pane.hpp"
 #include "prelaunch.hpp"
+#include "rupee_editor.hpp"
 #include "saves_window.hpp"
 #include "slide_message_editor.hpp"
 #include "touch_controls_editor.hpp"
@@ -155,25 +156,6 @@ constexpr std::array kRupeeSlideDriftDistanceModes = {
     "0.25 units / cycle",
     "0.5 units / cycle",
     "1 unit / cycle",
-};
-
-constexpr std::array kRupeeSlideRupeeAttachmentModes = {
-    "Vanilla position",
-    "Link's left hand",
-    "Link's right hand",
-    "Above Link's head",
-    "Fixed world position",
-};
-
-constexpr std::array kRupeeSlideRupeeModelModes = {
-    "Original pickup color",
-    "Green rupee",
-    "Blue rupee",
-    "Yellow rupee",
-    "Red rupee",
-    "Purple rupee",
-    "Orange rupee",
-    "Silver rupee",
 };
 
 constexpr std::array kRupeeSlidePickupAnimationModes = {
@@ -1056,6 +1038,22 @@ SelectButton& config_bool_select(
     return button;
 }
 
+void six_seven_classic_option(Pane& leftPane, Pane& rightPane) {
+    config_bool_select(leftPane, rightPane, getSettings().game.rupeeSlideSixSevenClassic,
+        {
+            .key = "Classic 6-7",
+            .helpText = "Uses the original 6-7, where both arms slide straight up and down. Off "
+                        "uses the newer one with natural arm motion. 6-7 Gesture Speed works with "
+                        "both, but the classic one is slower at the same setting.",
+            .isDisabled =
+                [] {
+                    return speedrun::isActive() ||
+                           getSettings().game.rupeeSlidePickupAnimation.getValue() !=
+                               RupeeSlidePickupAnimation::SixSeven;
+                },
+        });
+}
+
 void add_speedrun_disabled_option(Pane& leftPane, Pane& rightPane, ConfigVar<bool>& var,
     const Rml::String& key, const Rml::String& helpText) {
     config_bool_select(leftPane, rightPane, var, {
@@ -1280,336 +1278,19 @@ void rupee_slide_animation_tuner_control(Window& window, Pane& leftPane, Pane& r
         });
 }
 
-Rml::String rupee_slide_rupee_value(RupeeSlideRupeeOption option) {
-    switch (option) {
-    case RupeeSlideRupeeOption::Model: {
-        const auto value = getSettings().game.rupeeSlideRupeeModel.getValue();
-        return kRupeeSlideRupeeModelModes[static_cast<int>(value)];
-    }
-    case RupeeSlideRupeeOption::Attachment: {
-        const auto value = getSettings().game.rupeeSlideRupeeAttachment.getValue();
-        return kRupeeSlideRupeeAttachmentModes[static_cast<int>(value)];
-    }
-    case RupeeSlideRupeeOption::OffsetX:
-        return fmt::format("{} units", getSettings().game.rupeeSlideRupeeOffsetX.getValue());
-    case RupeeSlideRupeeOption::OffsetY:
-        return fmt::format("{} units", getSettings().game.rupeeSlideRupeeOffsetY.getValue());
-    case RupeeSlideRupeeOption::OffsetZ:
-        return fmt::format("{} units", getSettings().game.rupeeSlideRupeeOffsetZ.getValue());
-    case RupeeSlideRupeeOption::RotationX:
-        return fmt::format("{}°", getSettings().game.rupeeSlideRupeeRotationX.getValue());
-    case RupeeSlideRupeeOption::RotationY:
-        return fmt::format("{}°", getSettings().game.rupeeSlideRupeeRotationY.getValue());
-    case RupeeSlideRupeeOption::RotationZ:
-        return fmt::format("{}°", getSettings().game.rupeeSlideRupeeRotationZ.getValue());
-    case RupeeSlideRupeeOption::Scale:
-        return fmt::format("{}%", getSettings().game.rupeeSlideRupeeScale.getValue());
-    case RupeeSlideRupeeOption::DuplicateModel: {
-        const auto value = getSettings().game.rupeeSlideRupeeDuplicateModel.getValue();
-        return kRupeeSlideRupeeModelModes[static_cast<int>(value)];
-    }
-    case RupeeSlideRupeeOption::DuplicateAttachment: {
-        const auto value = getSettings().game.rupeeSlideRupeeDuplicateAttachment.getValue();
-        return kRupeeSlideRupeeAttachmentModes[static_cast<int>(value)];
-    }
-    case RupeeSlideRupeeOption::DuplicateOffsetX:
-        return fmt::format("{} units", getSettings().game.rupeeSlideRupeeDuplicateOffsetX.getValue());
-    case RupeeSlideRupeeOption::DuplicateOffsetY:
-        return fmt::format("{} units", getSettings().game.rupeeSlideRupeeDuplicateOffsetY.getValue());
-    case RupeeSlideRupeeOption::DuplicateOffsetZ:
-        return fmt::format("{} units", getSettings().game.rupeeSlideRupeeDuplicateOffsetZ.getValue());
-    default:
-        return "Unknown";
-    }
-}
-
-template <typename T>
-void rupee_slide_rupee_tuner_control(Document& window, Pane& leftPane, Pane& rightPane,
-    ConfigVar<T>& var, RupeeSlideRupeeOption option, const char* key, const char* helpText,
-    bool duplicateOffset = false) {
-    auto disabled = [duplicateOffset] {
-        return speedrun::isActive() || (duplicateOffset
-                   ? !getSettings().game.rupeeSlideRupeeDuplicateEnabled.getValue()
-                   : !getSettings().game.rupeeSlideRupeeTransformEnabled.getValue());
-    };
-    auto& button = leftPane.add_select_button({
-        .key = key,
-        .getValue = [option] { return rupee_slide_rupee_value(option); },
-        .isDisabled = disabled,
-        .isModified = [&var] { return var.getValue() != var.getDefaultValue(); },
-        .submit = false,
-    });
-    button.root()->SetClass("compact", true);
-    leftPane.register_control(
-        button.on_nav_command([&window, option, disabled](Rml::Event&, NavCommand cmd) {
-            if ((cmd == NavCommand::Confirm || cmd == NavCommand::Left ||
-                    cmd == NavCommand::Right) &&
-                !disabled()) {
-                window.push(std::make_unique<RupeeSlideRupeeTuner>(option));
-                return true;
-            }
-            return false;
-        }),
-        rightPane, [helpText](Pane& pane) {
-            pane.clear();
-            pane.add_text(helpText);
-        });
-}
-
-const Rml::String kRupeeSlideRupeeSettingsDocumentSource = R"RML(
-<rml>
-<head>
-    <link type="text/rcss" href="res/rml/theme.rcss" />
-    <link type="text/rcss" href="res/rml/tuner.rcss" />
-</head>
-<body>
-    <tuner-root id="root">
-        <graphics-tuner>
-            <tuner-header>
-                <tuner-title id="title" />
-            </tuner-header>
-            <tuner-settings-list id="settings-list">
-                <pane id="controls" />
-            </tuner-settings-list>
-            <tuner-description id="description">
-                <pane id="details" />
-            </tuner-description>
-            <tuner-divider />
-            <tuner-footer id="footer" />
-        </graphics-tuner>
-    </tuner-root>
-</body>
-</rml>
-)RML";
-
-class RupeeSlideRupeeSettingsWindow final : public Document {
-public:
-    enum class Group {
-        Original,
-        Duplicate,
-    };
-
-    explicit RupeeSlideRupeeSettingsWindow(Group group)
-        : Document(kRupeeSlideRupeeSettingsDocumentSource, false,
-              DocumentScope::RupeeSlideRupeeSettings),
-          mGroup(group) {
-        if (mDocument == nullptr) {
-            return;
-        }
-
-        mRoot = mDocument->GetElementById("root");
-        if (auto* title = mDocument->GetElementById("title")) {
-            append_text(title, group == Group::Original ? "Pickup Rupee Settings"
-                                                          : "Duplicate Rupee Settings");
-        }
-
-        if (auto* controls = mDocument->GetElementById("controls")) {
-            mControls = &add_component<Pane>(controls, Pane::Type::Controlled);
-        }
-        if (auto* details = mDocument->GetElementById("details")) {
-            mDetails = &add_component<Pane>(details, Pane::Type::Uncontrolled);
-        }
-        if (mControls != nullptr && mDetails != nullptr) {
-            build_controls();
-        }
-
-        if (auto* footer = mDocument->GetElementById("footer")) {
-            auto& returnButton = add_component<Button>(footer, "\xE2\x86\x90 Return",
-                                           "footer-button")
-                                     .on_pressed([this] { pop(); });
-            returnButton.root()->SetClass("return", true);
-            auto& resetButton =
-                add_component<Button>(footer, "Reset to default", "footer-button")
-                    .on_pressed([this] { reset_group(); });
-            resetButton.root()->SetClass("reset", true);
-        }
-
-        listen(mRoot, Rml::EventId::Transitionend, [this](Rml::Event& event) {
-            if (event.GetTargetElement() == mRoot && !mRoot->HasAttribute("open") &&
-                Document::visible()) {
-                Document::hide(mPendingClose);
-            }
-        });
-    }
-
-    void show() override {
-        Document::show();
-        if (mRoot != nullptr) {
-            mRoot->SetAttribute("open", "");
-        }
-        mDoAud_seStartMenu(kSoundWindowOpen);
-    }
-
-    void hide(bool close) override {
-        config::save();
-        if (mRoot != nullptr) {
-            mRoot->RemoveAttribute("open");
-        }
-        if (close) {
-            mPendingClose = true;
-            mDoAud_seStartMenu(kSoundWindowClose);
-        }
-    }
-
-    void update() override {
-        for (const auto& component : mComponents) {
-            component->update();
-        }
-        Document::update();
-    }
-
-    bool focus() override {
-        return mControls != nullptr && mControls->focus();
-    }
-
-    bool visible() const override {
-        return mRoot != nullptr && mRoot->HasAttribute("open");
-    }
-
-protected:
-    bool handle_nav_command(Rml::Event& event, NavCommand cmd) override {
-        if (cmd == NavCommand::Cancel) {
-            pop();
-            return true;
-        }
-        return Document::handle_nav_command(event, cmd);
-    }
-
-private:
-    template <typename T, typename... Args>
-    requires std::is_base_of_v<Component, T> T& add_component(Args&&... args) {
-        auto child = std::make_unique<T>(std::forward<Args>(args)...);
-        T& ref = *child;
-        mComponents.emplace_back(std::move(child));
-        return ref;
-    }
-
-    void build_controls() {
-        if (mGroup == Group::Original) {
-            rupee_slide_rupee_tuner_control(*this, *mControls, *mDetails,
-                getSettings().game.rupeeSlideRupeeModel, RupeeSlideRupeeOption::Model,
-                "Rupee Model", "Selects the original pickup color or a native rupee model.");
-            rupee_slide_rupee_tuner_control(*this, *mControls, *mDetails,
-                getSettings().game.rupeeSlideRupeeAttachment, RupeeSlideRupeeOption::Attachment,
-                "Rupee Attachment", "Chooses the rupee's anchor point.");
-            rupee_slide_rupee_tuner_control(*this, *mControls, *mDetails,
-                getSettings().game.rupeeSlideRupeeOffsetX, RupeeSlideRupeeOption::OffsetX,
-                "Rupee X Offset", "Moves the pickup rupee on the world X axis.");
-            rupee_slide_rupee_tuner_control(*this, *mControls, *mDetails,
-                getSettings().game.rupeeSlideRupeeOffsetY, RupeeSlideRupeeOption::OffsetY,
-                "Rupee Y Offset", "Moves the pickup rupee vertically.");
-            rupee_slide_rupee_tuner_control(*this, *mControls, *mDetails,
-                getSettings().game.rupeeSlideRupeeOffsetZ, RupeeSlideRupeeOption::OffsetZ,
-                "Rupee Z Offset", "Moves the pickup rupee on the world Z axis.");
-            rupee_slide_rupee_tuner_control(*this, *mControls, *mDetails,
-                getSettings().game.rupeeSlideRupeeRotationX, RupeeSlideRupeeOption::RotationX,
-                "Rupee X Rotation", "Adds rotation around the rupee's X axis.");
-            rupee_slide_rupee_tuner_control(*this, *mControls, *mDetails,
-                getSettings().game.rupeeSlideRupeeRotationY, RupeeSlideRupeeOption::RotationY,
-                "Rupee Y Rotation", "Adds rotation around the rupee's spinning Y axis.");
-            rupee_slide_rupee_tuner_control(*this, *mControls, *mDetails,
-                getSettings().game.rupeeSlideRupeeRotationZ, RupeeSlideRupeeOption::RotationZ,
-                "Rupee Z Rotation", "Adds rotation around the rupee's Z axis.");
-            rupee_slide_rupee_tuner_control(*this, *mControls, *mDetails,
-                getSettings().game.rupeeSlideRupeeScale, RupeeSlideRupeeOption::Scale,
-                "Rupee Scale", "Scales the pickup rupee without changing Link or displacement.");
-            return;
-        }
-
-        rupee_slide_rupee_tuner_control(*this, *mControls, *mDetails,
-            getSettings().game.rupeeSlideRupeeDuplicateModel,
-            RupeeSlideRupeeOption::DuplicateModel, "Duplicate Rupee Model",
-            "Selects the duplicate's native rupee color independently.", true);
-        rupee_slide_rupee_tuner_control(*this, *mControls, *mDetails,
-            getSettings().game.rupeeSlideRupeeDuplicateAttachment,
-            RupeeSlideRupeeOption::DuplicateAttachment, "Duplicate Rupee Attachment",
-            "Chooses the duplicate's anchor independently.", true);
-        rupee_slide_rupee_tuner_control(*this, *mControls, *mDetails,
-            getSettings().game.rupeeSlideRupeeDuplicateOffsetX,
-            RupeeSlideRupeeOption::DuplicateOffsetX, "Duplicate Rupee X Offset",
-            "Moves the visual duplicate on the world X axis.", true);
-        rupee_slide_rupee_tuner_control(*this, *mControls, *mDetails,
-            getSettings().game.rupeeSlideRupeeDuplicateOffsetY,
-            RupeeSlideRupeeOption::DuplicateOffsetY, "Duplicate Rupee Y Offset",
-            "Moves the visual duplicate vertically.", true);
-        rupee_slide_rupee_tuner_control(*this, *mControls, *mDetails,
-            getSettings().game.rupeeSlideRupeeDuplicateOffsetZ,
-            RupeeSlideRupeeOption::DuplicateOffsetZ, "Duplicate Rupee Z Offset",
-            "Moves the visual duplicate on the world Z axis.", true);
-    }
-
-    void reset_group() {
-        mDoAud_seStartMenu(kSoundItemChange);
-        if (mGroup == Group::Original) {
-            getSettings().game.rupeeSlideRupeeModel.setValue(
-                getSettings().game.rupeeSlideRupeeModel.getDefaultValue());
-            getSettings().game.rupeeSlideRupeeAttachment.setValue(
-                getSettings().game.rupeeSlideRupeeAttachment.getDefaultValue());
-            getSettings().game.rupeeSlideRupeeOffsetX.setValue(
-                getSettings().game.rupeeSlideRupeeOffsetX.getDefaultValue());
-            getSettings().game.rupeeSlideRupeeOffsetY.setValue(
-                getSettings().game.rupeeSlideRupeeOffsetY.getDefaultValue());
-            getSettings().game.rupeeSlideRupeeOffsetZ.setValue(
-                getSettings().game.rupeeSlideRupeeOffsetZ.getDefaultValue());
-            getSettings().game.rupeeSlideRupeeRotationX.setValue(
-                getSettings().game.rupeeSlideRupeeRotationX.getDefaultValue());
-            getSettings().game.rupeeSlideRupeeRotationY.setValue(
-                getSettings().game.rupeeSlideRupeeRotationY.getDefaultValue());
-            getSettings().game.rupeeSlideRupeeRotationZ.setValue(
-                getSettings().game.rupeeSlideRupeeRotationZ.getDefaultValue());
-            getSettings().game.rupeeSlideRupeeScale.setValue(
-                getSettings().game.rupeeSlideRupeeScale.getDefaultValue());
-        } else {
-            getSettings().game.rupeeSlideRupeeDuplicateModel.setValue(
-                getSettings().game.rupeeSlideRupeeDuplicateModel.getDefaultValue());
-            getSettings().game.rupeeSlideRupeeDuplicateAttachment.setValue(
-                getSettings().game.rupeeSlideRupeeDuplicateAttachment.getDefaultValue());
-            getSettings().game.rupeeSlideRupeeDuplicateOffsetX.setValue(
-                getSettings().game.rupeeSlideRupeeDuplicateOffsetX.getDefaultValue());
-            getSettings().game.rupeeSlideRupeeDuplicateOffsetY.setValue(
-                getSettings().game.rupeeSlideRupeeDuplicateOffsetY.getDefaultValue());
-            getSettings().game.rupeeSlideRupeeDuplicateOffsetZ.setValue(
-                getSettings().game.rupeeSlideRupeeDuplicateOffsetZ.getDefaultValue());
-        }
-    }
-
-    Group mGroup;
-    Rml::Element* mRoot = nullptr;
-    Pane* mControls = nullptr;
-    Pane* mDetails = nullptr;
-    std::vector<std::unique_ptr<Component>> mComponents;
-};
-
 void rupee_slide_rupee_controls(Window& window, Pane& leftPane, Pane& rightPane) {
-    add_speedrun_disabled_option(leftPane, rightPane,
-        getSettings().game.rupeeSlideRupeeTransformEnabled, "Enable Rupee Transform",
-        "Enables custom placement, rotation, and scale for the pickup rupee only. Off restores "
-        "the original game behavior.");
     leftPane.register_control(
-        leftPane.add_group_button({.text = "Pickup Rupee Settings"})
-            .on_pressed([&window] {
-                window.push(std::make_unique<RupeeSlideRupeeSettingsWindow>(
-                    RupeeSlideRupeeSettingsWindow::Group::Original));
-            }),
+        leftPane
+            .add_group_button({
+                .text = "Edit Pickup Rupees",
+                .isDisabled = [] { return speedrun::isActive(); },
+            })
+            .on_pressed([&window] { window.push(std::make_unique<RupeeEditor>()); }),
         rightPane, [](Pane& pane) {
             pane.clear();
-            pane.add_text("Open the pickup rupee model, attachment, offset, rotation, and "
-                          "scale controls.");
+            pane.add_text("Change the color, place, size and angle of the pickup rupee, or show a "
+                          "second one. This is visual only and never affects the slide.");
         });
-    add_speedrun_disabled_option(leftPane, rightPane,
-        getSettings().game.rupeeSlideRupeeDuplicateEnabled, "Duplicate Pickup Rupee",
-        "Shows a second visual-only rupee during pickup slides. It cannot be collected and does not affect Link or slide displacement.");
-    leftPane.register_control(
-        leftPane.add_group_button({.text = "Duplicate Rupee Settings"})
-            .on_pressed([&window] {
-                window.push(std::make_unique<RupeeSlideRupeeSettingsWindow>(
-                    RupeeSlideRupeeSettingsWindow::Group::Duplicate));
-            }),
-        rightPane, [](Pane& pane) {
-            pane.clear();
-            pane.add_text("Open the duplicate rupee model, attachment, and offset controls.");
-        });
-
 }
 
 void confirm_return_to_startup() {
@@ -3018,6 +2699,7 @@ SettingsWindow::SettingsWindow(bool prelaunch) : mPrelaunch(prelaunch) {
                        getSettings().game.rupeeSlidePickupAnimation.getValue() !=
                            RupeeSlidePickupAnimation::SixSeven;
             }, {}, "%");
+        six_seven_classic_option(leftPane, rightPane);
         leftPane.add_section("Pickup Rupee");
         rupee_slide_rupee_controls(*this, leftPane, rightPane);
         add_speedrun_disabled_option(leftPane, rightPane,
@@ -3194,6 +2876,7 @@ RupeeSlideWindow::RupeeSlideWindow() : Window(Window::Props{.tabBar = false}) {
                        getSettings().game.rupeeSlidePickupAnimation.getValue() !=
                            RupeeSlidePickupAnimation::SixSeven;
             }, {}, "%");
+        six_seven_classic_option(leftPane, rightPane);
 
         leftPane.add_section("Pickup Rupee");
         rupee_slide_rupee_controls(*this, leftPane, rightPane);

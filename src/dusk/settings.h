@@ -618,6 +618,7 @@ struct UserSettings {
         ConfigVar<RupeeSlideDriftDistance> rupeeSlideDriftDistance;
         ConfigVar<RupeeSlidePickupAnimation> rupeeSlidePickupAnimation;
         ConfigVar<int> rupeeSlideSixSevenSpeed;
+        ConfigVar<bool> rupeeSlideSixSevenClassic;
         ConfigVar<bool> rupeeSlideRupeeTransformEnabled;
         ConfigVar<RupeeSlideRupeeModel> rupeeSlideRupeeModel;
         ConfigVar<RupeeSlideRupeeAttachment> rupeeSlideRupeeAttachment;
@@ -634,6 +635,10 @@ struct UserSettings {
         ConfigVar<int> rupeeSlideRupeeDuplicateOffsetX;
         ConfigVar<int> rupeeSlideRupeeDuplicateOffsetY;
         ConfigVar<int> rupeeSlideRupeeDuplicateOffsetZ;
+        ConfigVar<int> rupeeSlideRupeeDuplicateRotationX;
+        ConfigVar<int> rupeeSlideRupeeDuplicateRotationY;
+        ConfigVar<int> rupeeSlideRupeeDuplicateRotationZ;
+        ConfigVar<int> rupeeSlideRupeeDuplicateScale;
         ConfigVar<bool> rupeeSlideDriftHop;
         ConfigVar<bool> rupeeSlideVanillaAngleCorrection;
         ConfigVar<bool> showRupeeSlideDriftArrow;

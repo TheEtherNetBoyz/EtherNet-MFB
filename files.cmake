@@ -1677,6 +1677,8 @@ set(DUSK_FILES
         src/dusk/ui/select_button.hpp
         src/dusk/ui/settings.cpp
         src/dusk/ui/settings.hpp
+        src/dusk/ui/rupee_editor.cpp
+        src/dusk/ui/rupee_editor.hpp
         src/dusk/ui/slide_message_editor.cpp
         src/dusk/ui/slide_message_editor.hpp
         src/dusk/ui/string_button.cpp

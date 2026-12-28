@@ -3833,6 +3833,21 @@ void applySixSevenGesture(daAlink_c* link, J3DModel* model) {
     }
 }
 
+// The original gesture slides each whole arm chain straight up and down in opposite directions.
+void applyClassicSixSevenGesture(J3DModel* model) {
+    static constexpr int kArmJoints[] = {7, 12};
+    const f64 speed =
+        std::clamp(dusk::getSettings().game.rupeeSlideSixSevenSpeed.getValue(), 25, 300) / 100.0;
+    const f64 cycleSeconds = (112.0 / 30.0) / speed;
+    const f64 cycle = std::fmod(dusk::game_clock::sample_time(), cycleSeconds) / cycleSeconds;
+    const f32 height = cM_ssin(static_cast<s16>(cycle * 65536.0)) * 7.0f;
+    for (int arm = 0; arm < 2; ++arm) {
+        for (int joint = 0; joint < 3; ++joint) {
+            model->getAnmMtx(kArmJoints[arm] + joint)[1][3] += arm == 0 ? height : -height;
+        }
+    }
+}
+
 }  // namespace
 #endif
 
@@ -3842,11 +3857,12 @@ int daAlink_c::setArmMatrix() {
     static Vec const arm2Vec = {26.5f, 0.0f, 0.0f};
 
 #if TARGET_PC
-    const bool sixSevenGesture =
-        s_sixSevenGesture.update(dusk::getSettings().game.rupeeSlidePickupAnimation.getValue() ==
-            dusk::RupeeSlidePickupAnimation::SixSeven &&
-        dComIfGp_event_runCheck() && checkGetItemMode() &&
-        checkAnyUnderAnime(dRes_ID_ALANM_BCK_GETAWAIT_e));
+    const bool sixSevenActive = dusk::getSettings().game.rupeeSlidePickupAnimation.getValue() ==
+                                    dusk::RupeeSlidePickupAnimation::SixSeven &&
+                                dComIfGp_event_runCheck() && checkGetItemMode();
+    const bool sixSevenClassic = dusk::getSettings().game.rupeeSlideSixSevenClassic.getValue();
+    const bool sixSevenGesture = s_sixSevenGesture.update(
+        sixSevenActive && !sixSevenClassic && checkAnyUnderAnime(dRes_ID_ALANM_BCK_GETAWAIT_e));
 #endif
 
     daAlink_footData_c* var_r29 = mFootData2;
@@ -3910,6 +3926,8 @@ int daAlink_c::setArmMatrix() {
 #if TARGET_PC
     if (sixSevenGesture) {
         applySixSevenGesture(this, mpLinkModel);
+    } else if (sixSevenActive && sixSevenClassic) {
+        applyClassicSixSevenGesture(mpLinkModel);
     }
 #endif
 

@@ -29,7 +29,6 @@ enum class DocumentScope : u8 {
     TouchControls,
     GraphicsTuner,
     RupeeSlideAnimationTuner,
-    RupeeSlideRupeeTuner,
     RupeeSlideRupeeSettings,
 };
 

@@ -228,6 +228,7 @@ UserSettings g_userSettings = {
         .rupeeSlideDriftDistance {"game.rupeeSlideDriftDistancePreset", RupeeSlideDriftDistance::D01},
         .rupeeSlidePickupAnimation {"game.rupeeSlidePickupAnimation", RupeeSlidePickupAnimation::Vanilla},
         .rupeeSlideSixSevenSpeed {"game.rupeeSlideSixSevenSpeed", 100},
+        .rupeeSlideSixSevenClassic {"game.rupeeSlideSixSevenClassic", false},
         .rupeeSlideRupeeTransformEnabled {"game.rupeeSlideRupeeTransformEnabled", false},
         .rupeeSlideRupeeModel {"game.rupeeSlideRupeeModel", RupeeSlideRupeeModel::Original},
         .rupeeSlideRupeeAttachment {"game.rupeeSlideRupeeAttachment", RupeeSlideRupeeAttachment::Vanilla},
@@ -240,10 +241,14 @@ UserSettings g_userSettings = {
         .rupeeSlideRupeeScale {"game.rupeeSlideRupeeScale", 100},
         .rupeeSlideRupeeDuplicateEnabled {"game.rupeeSlideRupeeDuplicateEnabled", false},
         .rupeeSlideRupeeDuplicateModel {"game.rupeeSlideRupeeDuplicateModel", RupeeSlideRupeeModel::Original},
-        .rupeeSlideRupeeDuplicateAttachment {"game.rupeeSlideRupeeDuplicateAttachment", RupeeSlideRupeeAttachment::Vanilla},
-        .rupeeSlideRupeeDuplicateOffsetX {"game.rupeeSlideRupeeDuplicateOffsetX", 100},
+        .rupeeSlideRupeeDuplicateAttachment {"game.rupeeSlideRupeeDuplicateAttachment", RupeeSlideRupeeAttachment::LeftHand},
+        .rupeeSlideRupeeDuplicateOffsetX {"game.rupeeSlideRupeeDuplicateOffsetX", 0},
         .rupeeSlideRupeeDuplicateOffsetY {"game.rupeeSlideRupeeDuplicateOffsetY", 0},
         .rupeeSlideRupeeDuplicateOffsetZ {"game.rupeeSlideRupeeDuplicateOffsetZ", 0},
+        .rupeeSlideRupeeDuplicateRotationX {"game.rupeeSlideRupeeDuplicateRotationX", 0},
+        .rupeeSlideRupeeDuplicateRotationY {"game.rupeeSlideRupeeDuplicateRotationY", 0},
+        .rupeeSlideRupeeDuplicateRotationZ {"game.rupeeSlideRupeeDuplicateRotationZ", 0},
+        .rupeeSlideRupeeDuplicateScale {"game.rupeeSlideRupeeDuplicateScale", 100},
         .rupeeSlideDriftHop {"game.rupeeSlideDriftHop", false},
         .rupeeSlideVanillaAngleCorrection {"game.rupeeSlideVanillaAngleCorrection", false},
         .showRupeeSlideDriftArrow {"game.showRupeeSlideDriftArrow", false},
@@ -588,6 +593,7 @@ void registerSettings() {
     Register(g_userSettings.game.rupeeSlideDriftDistance);
     Register(g_userSettings.game.rupeeSlidePickupAnimation);
     Register(g_userSettings.game.rupeeSlideSixSevenSpeed);
+    Register(g_userSettings.game.rupeeSlideSixSevenClassic);
     Register(g_userSettings.game.rupeeSlideRupeeTransformEnabled);
     Register(g_userSettings.game.rupeeSlideRupeeModel);
     Register(g_userSettings.game.rupeeSlideRupeeAttachment);
@@ -604,6 +610,10 @@ void registerSettings() {
     Register(g_userSettings.game.rupeeSlideRupeeDuplicateOffsetX);
     Register(g_userSettings.game.rupeeSlideRupeeDuplicateOffsetY);
     Register(g_userSettings.game.rupeeSlideRupeeDuplicateOffsetZ);
+    Register(g_userSettings.game.rupeeSlideRupeeDuplicateRotationX);
+    Register(g_userSettings.game.rupeeSlideRupeeDuplicateRotationY);
+    Register(g_userSettings.game.rupeeSlideRupeeDuplicateRotationZ);
+    Register(g_userSettings.game.rupeeSlideRupeeDuplicateScale);
     Register(g_userSettings.game.rupeeSlideDriftHop);
     Register(g_userSettings.game.rupeeSlideVanillaAngleCorrection);
     Register(g_userSettings.game.showRupeeSlideDriftArrow);

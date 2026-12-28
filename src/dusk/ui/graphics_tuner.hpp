@@ -115,26 +115,4 @@ public:
     RupeeSlideAnimationTuner();
 };
 
-enum class RupeeSlideRupeeOption {
-    Model,
-    Attachment,
-    OffsetX,
-    OffsetY,
-    OffsetZ,
-    RotationX,
-    RotationY,
-    RotationZ,
-    Scale,
-    DuplicateModel,
-    DuplicateAttachment,
-    DuplicateOffsetX,
-    DuplicateOffsetY,
-    DuplicateOffsetZ,
-};
-
-class RupeeSlideRupeeTuner final : public GraphicsTuner {
-public:
-    explicit RupeeSlideRupeeTuner(RupeeSlideRupeeOption option);
-};
-
 }  // namespace dusk::ui
