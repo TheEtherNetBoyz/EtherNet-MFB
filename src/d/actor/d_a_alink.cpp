@@ -3725,6 +3725,117 @@ void daAlink_c::setMoveSlantAngle() {
     }
 }
 
+#if TARGET_PC
+namespace {
+
+// Layers the 6-7 "weighing" gesture on top of the rupee hold, which already has both forearms level
+// and palms up. Joints are rotated from the spine out to the hands, so limbs keep their length.
+struct SixSevenGesture {
+    double lastSample = 0.0;
+    double phase = 0.0;
+    f32 weight = 0.0f;
+
+    // Advances the gesture and returns whether it currently affects the pose.
+    bool update(bool active) {
+        constexpr f64 kCycleSeconds = 1.6;
+        constexpr f32 kEaseInSeconds = 0.4f;
+        constexpr f32 kEaseOutSeconds = 0.2f;
+
+        const f32 dt = dusk::game_clock::consume_interval(lastSample);
+        if (dt > 0.5f) {
+            // Not updated recently, so this is a new pickup rather than a continuation.
+            weight = 0.0f;
+        }
+        if (weight <= 0.0f) {
+            phase = 0.0;
+        }
+        const f32 step = std::min(dt, 0.1f);
+        weight = std::clamp(
+            weight + (active ? step / kEaseInSeconds : -step / kEaseOutSeconds), 0.0f, 1.0f);
+        const f64 speed =
+            std::clamp(dusk::getSettings().game.rupeeSlideSixSevenSpeed.getValue(), 25, 300) / 100.0;
+        phase += step * speed / kCycleSeconds * (2.0 * M_PI);
+        return weight > 0.0f;
+    }
+
+    // Eased swing in [-1, 1] that lingers at the top and bottom. A positive lead runs ahead.
+    f32 swing(f64 lead) const {
+        const f64 t = phase + lead;
+        return static_cast<f32>(std::sin(t + 0.15 * std::sin(2.0 * t)));
+    }
+
+    f32 amount() const {
+        const f32 eased = weight * weight * (3.0f - 2.0f * weight);
+        // Slow drift in size so that consecutive swings are never identical.
+        return eased * static_cast<f32>(1.0 + 0.07 * std::sin(phase * 0.37));
+    }
+};
+
+SixSevenGesture s_sixSevenGesture;
+
+// Rotates a joint and everything attached to it, in degrees relative to Link's facing direction.
+// Joints in [first, last] must all be descendants of the first one.
+void rotateSixSevenJoints(daAlink_c* link, J3DModel* model, int first, int last, f32 pitch, f32 yaw,
+                          f32 roll) {
+    const auto toAngle = [](f32 degrees) { return static_cast<s16>(degrees * (65536.0f / 360.0f)); };
+    cXyz pivot;
+    mDoMtx_multVecZero(model->getAnmMtx(first), &pivot);
+
+    mDoMtx_stack_c::transS(pivot);
+    link->concatMagneBootMtx();
+    mDoMtx_stack_c::YrotM(link->shape_angle.y);
+    mDoMtx_stack_c::ZXYrotM(toAngle(pitch), toAngle(yaw), toAngle(roll));
+    mDoMtx_stack_c::YrotM(-link->shape_angle.y);
+    link->concatMagneBootInvMtx();
+    mDoMtx_stack_c::transM(-pivot.x, -pivot.y, -pivot.z);
+
+    Mtx rotation;
+    mDoMtx_copy(mDoMtx_stack_c::get(), rotation);
+    for (int joint = first; joint <= last; ++joint) {
+        cMtx_concat(rotation, model->getAnmMtx(joint), model->getAnmMtx(joint));
+    }
+}
+
+void applySixSevenGesture(daAlink_c* link, J3DModel* model) {
+    const auto& gesture = s_sixSevenGesture;
+    const f32 amount = gesture.amount();
+
+    // The chest leads the hands and the head trails behind it.
+    const f32 sway = gesture.swing(0.35) * amount;
+    rotateSixSevenJoints(link, model, 1, 15, 0.0f, 0.0f, 1.0f * sway);
+    rotateSixSevenJoints(link, model, 2, 15, 0.0f, -2.5f * sway, 1.8f * sway);
+    rotateSixSevenJoints(link, model, 3, 4, 0.0f, 0.0f, -5.5f * gesture.swing(-0.35) * amount);
+
+    static constexpr int kShoulderJoints[] = {6, 11};
+    for (int arm = 0; arm < 2; ++arm) {
+        const int shoulder = kShoulderJoints[arm];
+        const int hand = shoulder + 4;  // Includes the weapon joint attached to the hand
+        const f32 side = arm == 0 ? 1.0f : -1.0f;
+        // The right hand trails slightly, since nobody moves both hands in perfect opposition.
+        const f64 lead = arm == 0 ? 0.0 : M_PI - 0.18;
+
+        // Motion starts at the shoulder and reaches the hand last.
+        const f32 shoulderLift = gesture.swing(lead + 0.3) * amount;
+        const f32 upperArmLift = gesture.swing(lead + 0.25) * amount;
+        const f32 forearmLift = gesture.swing(lead) * amount;
+        const f32 handLift = gesture.swing(lead - 0.55) * amount;
+
+        const f32 upperArmPitch = -6.0f * upperArmLift;
+        const f32 forearmPitch = -10.0f * amount - 18.0f * forearmLift;
+        // Undo most of the arm's pitch so the palm stays up, a little late so the wrist is loose.
+        const f32 handPitch = 6.0f * amount + 19.0f * handLift;
+
+        rotateSixSevenJoints(link, model, shoulder, hand, 0.0f, 0.0f, side * 4.0f * shoulderLift);
+        rotateSixSevenJoints(link, model, shoulder + 1, hand, upperArmPitch, 0.0f, 0.0f);
+        rotateSixSevenJoints(
+            link, model, shoulder + 2, hand, forearmPitch, side * 7.0f * amount, 0.0f);
+        rotateSixSevenJoints(link, model, shoulder + 3, hand, handPitch, 0.0f, 0.0f);
+    }
+}
+
+}  // namespace
+#endif
+
 int daAlink_c::setArmMatrix() {
     static const u16 armJointTable[] = {0x0007,0x000C};
     static Vec const arm1Vec = {29.0f, 0.0f, 0.0f};
@@ -3732,20 +3843,10 @@ int daAlink_c::setArmMatrix() {
 
 #if TARGET_PC
     const bool sixSevenGesture =
-        dusk::getSettings().game.rupeeSlidePickupAnimation.getValue() ==
+        s_sixSevenGesture.update(dusk::getSettings().game.rupeeSlidePickupAnimation.getValue() ==
             dusk::RupeeSlidePickupAnimation::SixSeven &&
-        dComIfGp_event_runCheck() && checkGetItemMode();
-    // Use a continuous cycle so the gesture stays smooth across GETAWAIT loops. This setting
-    // affects only the procedural arm motion, never Link's animation or root displacement.
-    const double sixSevenSpeed = std::clamp(
-        dusk::getSettings().game.rupeeSlideSixSevenSpeed.getValue(), 25, 300) / 100.0;
-    const double kSixSevenCycleSeconds = (112.0 / 30.0) / sixSevenSpeed;
-    const double sixSevenCycle =
-        std::fmod(dusk::game_clock::sample_time(), kSixSevenCycleSeconds);
-    const s16 sixSevenPhase = static_cast<s16>(
-        (sixSevenCycle / kSixSevenCycleSeconds) * 65536.0);
-    const f32 sixSevenArmHeight =
-        sixSevenGesture ? cM_ssin(sixSevenPhase) * 7.0f : 0.0f;
+        dComIfGp_event_runCheck() && checkGetItemMode() &&
+        checkAnyUnderAnime(dRes_ID_ALANM_BCK_GETAWAIT_e));
 #endif
 
     daAlink_footData_c* var_r29 = mFootData2;
@@ -3808,14 +3909,7 @@ int daAlink_c::setArmMatrix() {
 
 #if TARGET_PC
     if (sixSevenGesture) {
-        // Move each complete arm chain vertically in opposite directions. Translating the chain
-        // avoids the forward/back swing caused by rotating Link's shoulder axes.
-        for (int arm = 0; arm < 2; ++arm) {
-            const f32 height = arm == 0 ? sixSevenArmHeight : -sixSevenArmHeight;
-            for (int joint = 0; joint < 3; ++joint) {
-                mpLinkModel->getAnmMtx(armJointTable[arm] + joint)[1][3] += height;
-            }
-        }
+        applySixSevenGesture(this, mpLinkModel);
     }
 #endif
 
