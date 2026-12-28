@@ -29,6 +29,7 @@ const Rml::String kDocumentSource = R"RML(
         </rupee-tabs>
         <rupee-page id="page-0" />
         <rupee-page id="page-1" />
+        <button id="hands">6-7 Preset: One in Each Hand</button>
         <rupee-hint>Changes show while Link holds up the rupee.</rupee-hint>
         <rupee-footer>
             <button id="reset">Reset</button>
@@ -86,8 +87,10 @@ RupeeEditor::RupeeEditor()
         return;
     }
     mPanel = mDocument->GetElementById("panel");
+    mHandsButton = mDocument->GetElementById("hands");
     mResetButton = mDocument->GetElementById("reset");
     mDoneButton = mDocument->GetElementById("done");
+    listen(mHandsButton, Rml::EventId::Click, [this](Rml::Event&) { place_in_hands(); });
     listen(mResetButton, Rml::EventId::Click, [this](Rml::Event&) { reset_tab(); });
     listen(mDoneButton, Rml::EventId::Click, [this](Rml::Event&) { close(); });
 
@@ -245,6 +248,26 @@ void RupeeEditor::reset_tab() {
     mDoAud_seStartMenu(kSoundItemChange);
 }
 
+// Puts one rupee in each of Link's palms for the 6-7 gesture. Colors, sizes and angles are kept.
+void RupeeEditor::place_in_hands() {
+    if (speedrun::isActive()) {
+        return;
+    }
+    auto& game = getSettings().game;
+    game.rupeeSlideRupeeTransformEnabled.setValue(true);
+    game.rupeeSlideRupeeAttachment.setValue(RupeeSlideRupeeAttachment::RightHand);
+    game.rupeeSlideRupeeDuplicateEnabled.setValue(true);
+    game.rupeeSlideRupeeDuplicateAttachment.setValue(RupeeSlideRupeeAttachment::LeftHand);
+    for (auto* offset : {&game.rupeeSlideRupeeOffsetX, &game.rupeeSlideRupeeOffsetY,
+             &game.rupeeSlideRupeeOffsetZ, &game.rupeeSlideRupeeDuplicateOffsetX,
+             &game.rupeeSlideRupeeDuplicateOffsetY, &game.rupeeSlideRupeeDuplicateOffsetZ})
+    {
+        offset->setValue(0);
+    }
+    game.rupeeSlidePickupAnimation.setValue(RupeeSlidePickupAnimation::SixSeven);
+    mDoAud_seStartMenu(kSoundItemChange);
+}
+
 void RupeeEditor::select_tab(int index) {
     mActiveTab = index;
     for (int i = 0; i < 2; ++i) {
@@ -277,7 +300,7 @@ void RupeeEditor::update() {
     Document::update();
 }
 
-// Items are the rows from top to bottom, followed by Reset and Done.
+// Items are the rows from top to bottom, followed by the preset, Reset and Done.
 int RupeeEditor::focused_item() const {
     auto* context = mDocument->GetContext();
     const auto* focused = context != nullptr ? context->GetFocusElement() : nullptr;
@@ -288,11 +311,14 @@ int RupeeEditor::focused_item() const {
                 return static_cast<int>(i);
             }
         }
-        if (focused == mResetButton) {
+        if (focused == mHandsButton) {
             return static_cast<int>(rows.size());
         }
-        if (focused == mDoneButton) {
+        if (focused == mResetButton) {
             return static_cast<int>(rows.size()) + 1;
+        }
+        if (focused == mDoneButton) {
+            return static_cast<int>(rows.size()) + 2;
         }
     }
     return -1;
@@ -301,9 +327,10 @@ int RupeeEditor::focused_item() const {
 void RupeeEditor::focus_item(int index) {
     const auto& rows = mTabs[mActiveTab].rows;
     const int rowCount = static_cast<int>(rows.size());
-    auto* element = index < rowCount    ? rows[index].root
-                    : index == rowCount ? mResetButton
-                                        : mDoneButton;
+    auto* element = index < rowCount        ? rows[index].root
+                    : index == rowCount     ? mHandsButton
+                    : index == rowCount + 1 ? mResetButton
+                                            : mDoneButton;
     element->Focus(true);
 }
 
@@ -321,15 +348,17 @@ bool RupeeEditor::handle_nav_command(Rml::Event& event, NavCommand cmd) {
     }
     const int rowCount = static_cast<int>(mTabs[mActiveTab].rows.size());
     const int item = focused_item();
+    const int footer = rowCount + 1;
     const bool onRow = item >= 0 && item < rowCount;
     switch (cmd) {
     case NavCommand::Up:
     case NavCommand::Down: {
-        const int itemCount = rowCount + 2;
-        const int next = item < 0                 ? 0
-                         : cmd == NavCommand::Down ? (item >= rowCount ? 0 : item + 1)
-                         : item >= rowCount        ? rowCount - 1
-                                                   : (item + itemCount - 1) % itemCount;
+        // Reset and Done share the last line.
+        const int next = item < 0                  ? 0
+                         : cmd == NavCommand::Down ? (item >= footer ? 0 : item + 1)
+                         : item > footer           ? rowCount
+                         : item == 0               ? footer + 1
+                                                   : item - 1;
         focus_item(next);
         mDoAud_seStartMenu(kSoundItemFocus);
         return true;
@@ -338,8 +367,8 @@ bool RupeeEditor::handle_nav_command(Rml::Event& event, NavCommand cmd) {
     case NavCommand::Right:
         if (onRow) {
             change_row(static_cast<size_t>(item), cmd == NavCommand::Right ? 1 : -1);
-        } else {
-            focus_item(cmd == NavCommand::Right ? rowCount + 1 : rowCount);
+        } else if (item >= footer) {
+            focus_item(cmd == NavCommand::Right ? footer + 1 : footer);
             mDoAud_seStartMenu(kSoundItemFocus);
         }
         return true;
@@ -354,8 +383,10 @@ bool RupeeEditor::handle_nav_command(Rml::Event& event, NavCommand cmd) {
                 change_row(static_cast<size_t>(item), 1);
             }
         } else if (item == rowCount) {
+            place_in_hands();
+        } else if (item == footer) {
             reset_tab();
-        } else if (item == rowCount + 1) {
+        } else if (item == footer + 1) {
             close();
         }
         return true;

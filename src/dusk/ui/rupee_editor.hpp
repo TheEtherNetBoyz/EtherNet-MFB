@@ -44,6 +44,7 @@ private:
     void select_tab(int index);
     void change_row(size_t index, int direction);
     void reset_tab();
+    void place_in_hands();
     void close();
     bool row_disabled(const Row& row) const;
     int focused_item() const;
@@ -52,6 +53,7 @@ private:
     Tab mTabs[2];
     int mActiveTab = 0;
     Rml::Element* mPanel = nullptr;
+    Rml::Element* mHandsButton = nullptr;
     Rml::Element* mResetButton = nullptr;
     Rml::Element* mDoneButton = nullptr;
 };

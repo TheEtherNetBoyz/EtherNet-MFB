@@ -34,15 +34,28 @@ dusk::RupeeSlideRupeeAttachment s_duplicateWorldRupeeMode =
     dusk::RupeeSlideRupeeAttachment::Vanilla;
 cXyz s_duplicateWorldRupeeAnchor;
 
+// The hand joints sit at the wrists, so use the middle of the palm instead. The point is relative to
+// the hand, so it stays centered however Link is facing and however the hand tilts.
+cXyz getRupeePalmPosition(daPy_py_c* player, bool left) {
+    if (daPy_py_c::checkNowWolf()) {
+        return left ? player->getLeftHandPos() : player->getRightHandPos();
+    }
+    const Vec palmCenter = {9.0f, 0.5f, left ? 3.0f : -3.0f};
+    cXyz position;
+    mDoMtx_multVec(
+        left ? player->getLeftHandMatrix() : player->getRightHandMatrix(), &palmCenter, &position);
+    return position;
+}
+
 cXyz getRupeeAttachmentPosition(daDitem_c* item, daPy_py_c* player,
                                dusk::RupeeSlideRupeeAttachment attachment,
                                bool duplicate) {
     cXyz position = s_vanillaRupeeActor == item ? s_vanillaRupeePosition : item->current.pos;
     switch (attachment) {
     case dusk::RupeeSlideRupeeAttachment::LeftHand:
-        return player->getLeftHandPos();
+        return getRupeePalmPosition(player, true);
     case dusk::RupeeSlideRupeeAttachment::RightHand:
-        return player->getRightHandPos();
+        return getRupeePalmPosition(player, false);
     case dusk::RupeeSlideRupeeAttachment::Head:
         return player->getHeadTopPos();
     case dusk::RupeeSlideRupeeAttachment::World:

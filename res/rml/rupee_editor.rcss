@@ -149,6 +149,11 @@ rupee-swatch.hidden {
     display: none;
 }
 
+#hands {
+    flex: 0 0 auto;
+    margin-top: 8dp;
+}
+
 rupee-hint {
     display: block;
     margin: 8dp 0 10dp 0;
@@ -157,7 +162,7 @@ rupee-hint {
     color: rgba(var(--color-white-rgb), 55%);
 }
 
-@media (max-height: 540dp) {
+@media (max-height: 590dp) {
     rupee-panel {
         top: 10dp;
         width: 290dp;
@@ -174,12 +179,16 @@ rupee-hint {
         margin-bottom: 5dp;
     }
 
+    #hands {
+        margin-top: 5dp;
+    }
+
     rupee-footer {
         margin-top: 6dp;
     }
 
     rupee-row {
-        height: 23dp;
+        height: 22dp;
     }
 
     rupee-arrow {
