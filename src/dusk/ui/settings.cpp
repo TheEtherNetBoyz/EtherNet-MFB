@@ -1043,8 +1043,8 @@ void six_seven_classic_option(Pane& leftPane, Pane& rightPane) {
         {
             .key = "Classic 6-7",
             .helpText = "Uses the original 6-7, where both arms slide straight up and down. Off "
-                        "uses the newer one with natural arm motion. 6-7 Gesture Speed works with "
-                        "both, but the classic one is slower at the same setting.",
+                        "uses the newer one with natural arm motion. 6-7 Speed works with both, "
+                        "but the classic one is slower at the same setting.",
             .isDisabled =
                 [] {
                     return speedrun::isActive() ||
@@ -1249,18 +1249,34 @@ void graphics_tuner_control(Window& window, Pane& leftPane, Pane& rightPane,
 
 void rupee_slide_animation_tuner_control(Window& window, Pane& leftPane, Pane& rightPane) {
     auto& var = getSettings().game.rupeeSlidePickupAnimation;
-    auto& button = leftPane.add_select_button({
-        .key = "Pickup Slide Animation",
-        .getValue = [&var] {
-            const int index = static_cast<int>(var.getValue());
-            return Rml::String{index >= 0 &&
-                                       index < static_cast<int>(kRupeeSlidePickupAnimationModes.size())
-                                   ? kRupeeSlidePickupAnimationModes[index]
-                                   : "Unknown"};
+    const char* helpText = "Changes how Link holds up the rupee during the slide. Vanilla keeps the "
+                           "original pose.";
+    const auto animationName = [&var] {
+        const int index = static_cast<int>(var.getValue());
+        return Rml::String{
+            index >= 0 && index < static_cast<int>(kRupeeSlidePickupAnimationModes.size())
+                ? kRupeeSlidePickupAnimationModes[index]
+                : "Unknown"};
+    };
+    register_favorite({
+        .label = "Pickup Animation",
+        .value = animationName,
+        .details = [helpText](Pane& pane) { pane.add_text(helpText); },
+        .isDisabled = [] { return false; },
+        .activate = [&var] {
+            const int count = static_cast<int>(kRupeeSlidePickupAnimationModes.size());
+            var.setValue(static_cast<RupeeSlidePickupAnimation>(
+                (static_cast<int>(var.getValue()) + 1) % count));
+            config::save();
         },
+    }, var);
+    auto& button = leftPane.add_select_button({
+        .key = "Pickup Animation",
+        .getValue = animationName,
         .isModified = [&var] { return var.getValue() != var.getDefaultValue(); },
         .submit = false,
     });
+    add_favorite_star(button, var.getName());
     leftPane.register_control(
         button.on_nav_command([&window](Rml::Event&, NavCommand cmd) {
             if (cmd == NavCommand::Confirm || cmd == NavCommand::Left ||
@@ -1271,10 +1287,9 @@ void rupee_slide_animation_tuner_control(Window& window, Pane& leftPane, Pane& r
             }
             return false;
         }),
-        rightPane, [](Pane& pane) {
+        rightPane, [helpText](Pane& pane) {
             pane.clear();
-            pane.add_text("Changes Link's holding pose during the pickup slide only. Vanilla "
-                          "preserves the original rupee-holding animation.");
+            pane.add_text(helpText);
         });
 }
 
@@ -1291,6 +1306,187 @@ void rupee_slide_rupee_controls(Window& window, Pane& leftPane, Pane& rightPane)
             pane.add_text("Change the color, place, size and angle of the pickup rupee, or show a "
                           "second one. This is visual only and never affects the slide.");
         });
+}
+
+enum class RupeeSlideTab {
+    Slide,
+    Look,
+    Display,
+    Tools,
+    Advanced,
+};
+
+constexpr std::array kRupeeSlideTabNames = {"Slide", "Look", "Display", "Tools", "Advanced"};
+
+void rupee_slide_slide_tab(Pane& leftPane, Pane& rightPane) {
+    auto& game = getSettings().game;
+    leftPane.add_section("Direction");
+    config_enum_select(leftPane, rightPane, game.rupeeSlideDriftOverride, "Slide Direction",
+        "Sends the slide in a direction you choose, as seen from the camera. Backward moves toward "
+        "the top of the screen and Forward toward the bottom. Off keeps the original slide.",
+        kRupeeSlideDriftOverrideModes);
+    config_int_select(leftPane, rightPane, game.rupeeSlideDriftAngle, "Slide Angle",
+        "Used when Slide Direction is Custom angle: 0° backward, 90° left, 180° forward, 270° "
+        "right.",
+        0, 359, 5,
+        [] {
+            return getSettings().game.rupeeSlideDriftOverride.getValue() !=
+                   RupeeSlideDriftOverride::CustomAngle;
+        },
+        {}, "°");
+
+    leftPane.add_section("Speed");
+    add_speedrun_disabled_option(leftPane, rightPane, game.rupeeSlideCustomDriftSpeedEnabled,
+        "Custom Speed", "Uses the speed below. Off keeps the original slide speed.");
+    config_enum_select(leftPane, rightPane, game.rupeeSlideDriftDistance, "Slide Speed",
+        "Sets how far Link moves each animation cycle, even when he normally wouldn't slide.",
+        kRupeeSlideDriftDistanceModes, {},
+        [] {
+            return speedrun::isActive() ||
+                   !getSettings().game.rupeeSlideCustomDriftSpeedEnabled.getValue();
+        });
+}
+
+void rupee_slide_look_tab(Window& window, Pane& leftPane, Pane& rightPane) {
+    leftPane.add_section("Animation");
+    rupee_slide_animation_tuner_control(window, leftPane, rightPane);
+    config_int_select(leftPane, rightPane, getSettings().game.rupeeSlideSixSevenSpeed, "6-7 Speed",
+        "Changes how fast the 6-7 arms move. It never affects the slide.", 25, 300, 5,
+        [] {
+            return speedrun::isActive() ||
+                   getSettings().game.rupeeSlidePickupAnimation.getValue() !=
+                       RupeeSlidePickupAnimation::SixSeven;
+        },
+        {}, "%");
+    six_seven_classic_option(leftPane, rightPane);
+
+    leftPane.add_section("Rupees");
+    rupee_slide_rupee_controls(window, leftPane, rightPane);
+}
+
+void rupee_slide_display_tab(Window& window, Pane& leftPane, Pane& rightPane) {
+    auto& game = getSettings().game;
+    leftPane.add_section("On Screen");
+    config_bool_select(leftPane, rightPane, game.rupeeSlideCalculatorOverlayVisible,
+        {.key = "Calculator",
+            .helpText = "Shows the rupee slide calculator. Start+Y also toggles it."});
+    config_enum_select(leftPane, rightPane, game.rupeeSlideMessagePosition, "Message Position",
+        "Chooses where the message appears when a slide can't start. Normal is the top center "
+        "of the screen. Custom is the spot you pick with Move Message.",
+        kRupeeSlideMessagePositions,
+        std::function<void(RupeeSlideMessagePosition)>(
+            [](RupeeSlideMessagePosition) { preview_slide_message(); }));
+    leftPane.register_control(
+        leftPane.add_group_button({.text = "Move Message"}).on_pressed([&window] {
+            window.push(std::make_unique<SlideMessageEditor>());
+        }),
+        rightPane, [](Pane& pane) {
+            pane.clear();
+            pane.add_text("Drag the message to any spot on the screen, then press Save. You "
+                          "can also move it with the D-pad.");
+        });
+
+    const auto arrowOff = [] {
+        return speedrun::isActive() || !getSettings().game.showRupeeSlideDriftArrow.getValue();
+    };
+    leftPane.add_section("Direction Arrow");
+    add_speedrun_disabled_option(leftPane, rightPane, game.showRupeeSlideDriftArrow, "Show Arrow",
+        "Draws a 3D arrow above Link pointing where the slide will go.");
+    config_int_select(leftPane, rightPane, game.rupeeSlideDriftArrowThickness, "Arrow Thickness",
+        "Changes how thick the arrow's lines are.", 1, 20, 1, arrowOff);
+    auto& arrowColor = leftPane.add_child<ColorInput>(ColorInput::Props{
+        .key = "Arrow Color",
+        .getValue = [] { return getSettings().game.rupeeSlideDriftArrowColor.getValue(); },
+        .setValue = [](Rml::String value) {
+            getSettings().game.rupeeSlideDriftArrowColor.setValue(std::move(value));
+            config::save();
+        },
+        .isDisabled = arrowOff,
+        .isModified = [] {
+            const auto& setting = getSettings().game.rupeeSlideDriftArrowColor;
+            return setting.getValue() != setting.getDefaultValue();
+        },
+        .presets = {"00ffff", "ffffff", "ff4040", "40ff40", "ffff40", "ff40ff"},
+    });
+    leftPane.register_control(arrowColor, rightPane, [](Pane& pane) {
+        pane.clear();
+        pane.add_text("Changes the arrow's color.");
+    });
+}
+
+void rupee_slide_tools_tab(Pane& leftPane, Pane& rightPane) {
+    auto& game = getSettings().game;
+    leftPane.add_section("Turbo");
+    add_speedrun_disabled_option(leftPane, rightPane, game.enableTurboKeybind, "Turbo Key (Tab)",
+        "Speeds up the game while you hold Tab.");
+    config_bool_select(leftPane, rightPane, game.turboToggleMode,
+        {.key = "Tap to Toggle Turbo",
+            .helpText = "Press Tab once to turn turbo on or off instead of holding it.",
+            .isDisabled = [] {
+                return speedrun::isActive() || !getSettings().game.enableTurboKeybind.getValue();
+            }});
+
+    leftPane.add_section("Link");
+    add_speedrun_disabled_option(leftPane, rightPane, game.enableMoveLinkCombo,
+        "Move Link (L+R+Y)", "Enables the L+R+Y button combo to toggle freely repositioning Link.");
+    add_speedrun_disabled_option(leftPane, rightPane, game.enableTeleportCombo,
+        "Teleport (R+D-pad Up/Down)",
+        "R+D-pad Up stores Link's current position.<br/>"
+        "R+D-pad Down teleports Link back to it.");
+}
+
+void rupee_slide_advanced_tab(Pane& leftPane, Pane& rightPane) {
+    auto& game = getSettings().game;
+    const auto speedrunActive = [] { return speedrun::isActive(); };
+    leftPane.add_section("Position Overlay (L+Start)");
+    config_int_select(leftPane, rightPane, game.rupeeSlideOverlayOffsetX, "Overlay Left / Right",
+        "Moves the position overlay sideways. Higher numbers move it right.", -1000, 2000, 5,
+        speedrunActive, {}, " px");
+    config_int_select(leftPane, rightPane, game.rupeeSlideOverlayOffsetY, "Overlay Up / Down",
+        "Moves the position overlay up or down. Higher numbers move it down.", -1000, 2000, 5,
+        speedrunActive, {}, " px");
+    add_speedrun_disabled_option(leftPane, rightPane, game.rupeeSlideShowDriftComponents,
+        "Drift F/R Values", "Shows the F and R numbers beside the drift direction.");
+    config_int_select(leftPane, rightPane, game.rupeeSlideDriftDecimalPlaces, "F/R Decimals",
+        "Sets how many decimal places the F and R numbers show.", 0, 6, 1,
+        [] { return !getSettings().game.rupeeSlideShowDriftComponents.getValue(); });
+
+    leftPane.add_section("Renderers");
+    config_enum_select(leftPane, rightPane, game.rupeeSlideOverlayMode, "Position Renderer",
+        "Draws the L+Start position overlay with ImGui, the original in-game renderer, or both.",
+        kRupeeSlideOverlayModes);
+    config_enum_select(leftPane, rightPane, game.rupeeSlideCalculatorOverlayMode,
+        "Calculator Renderer",
+        "Draws the Start+Y calculator with ImGui, the original in-game renderer, or both.",
+        kRupeeSlideOverlayModes);
+
+    leftPane.add_section("Slide Movement");
+    add_speedrun_disabled_option(leftPane, rightPane, game.rupeeSlideDriftHop, "Loop Hop Movement",
+        "Moves Link once per animation loop, like the old hop. Off moves him smoothly.");
+    add_speedrun_disabled_option(leftPane, rightPane, game.rupeeSlideVanillaAngleCorrection,
+        "Vanilla Angle Correction",
+        "Uses Link's visual angle to match the original movement. Turn it off only to compare "
+        "against the older logic.");
+}
+
+void build_rupee_slide_tab(Window& window, RupeeSlideTab tab, Pane& leftPane, Pane& rightPane) {
+    switch (tab) {
+    case RupeeSlideTab::Slide:
+        rupee_slide_slide_tab(leftPane, rightPane);
+        break;
+    case RupeeSlideTab::Look:
+        rupee_slide_look_tab(window, leftPane, rightPane);
+        break;
+    case RupeeSlideTab::Display:
+        rupee_slide_display_tab(window, leftPane, rightPane);
+        break;
+    case RupeeSlideTab::Tools:
+        rupee_slide_tools_tab(leftPane, rightPane);
+        break;
+    case RupeeSlideTab::Advanced:
+        rupee_slide_advanced_tab(leftPane, rightPane);
+        break;
+    }
 }
 
 void confirm_return_to_startup() {
@@ -2620,127 +2816,16 @@ SettingsWindow::SettingsWindow(bool prelaunch) : mPrelaunch(prelaunch) {
             "R+D-pad Down teleports Link back to it.");
 
         leftPane.add_section("Rupee Slide");
-        config_enum_select(leftPane, rightPane, getSettings().game.rupeeSlideOverlayMode,
-            "Overlay Renderer",
-            "Choose whether the L+Start rupee slide position overlay is drawn with ImGui, the "
-            "original in-game renderer, or both.",
-            kRupeeSlideOverlayModes);
-        config_int_select(leftPane, rightPane,
-            getSettings().game.rupeeSlideOverlayOffsetX,
-            "Left Overlay X Offset",
-            "Moves the left position/drift overlay horizontally. Positive values move it right; "
-            "negative values move it left.",
-            -1000, 2000, 5, [] { return speedrun::isActive(); }, {}, " px");
-        config_int_select(leftPane, rightPane,
-            getSettings().game.rupeeSlideOverlayOffsetY,
-            "Left Overlay Y Offset",
-            "Moves the left position/drift overlay vertically. Positive values move it down; "
-            "negative values move it up.",
-            -1000, 2000, 5, [] { return speedrun::isActive(); }, {}, " px");
-        config_int_select(leftPane, rightPane,
-            getSettings().game.rupeeSlideDriftDecimalPlaces,
-            "Drift F/R Decimals",
-            "Controls the number of decimal places shown for the F and R drift values.",
-            0, 6, 1);
-        add_speedrun_disabled_option(leftPane, rightPane,
-            getSettings().game.rupeeSlideShowDriftComponents,
-            "Show Drift F/R Values",
-            "Shows the numeric F and R components beside the drift direction.");
-        config_enum_select(leftPane, rightPane,
-            getSettings().game.rupeeSlideCalculatorOverlayMode,
-            "Calculator Overlay Renderer",
-            "Choose whether the Start+Y rupee slide calculation overlay is drawn with ImGui, "
-            "the original in-game renderer, or both.",
-            kRupeeSlideOverlayModes);
-        config_enum_select(leftPane, rightPane,
-            getSettings().game.rupeeSlideDriftOverride,
-            "Drift Direction Override",
-            "Redirects each completed rupee-pickup slide loop relative to the gameplay camera "
-            "without changing Link's facing angle. Backward moves toward the back/top of the "
-            "screen; Forward moves toward the front/bottom. Off preserves the original game "
-            "behavior. Custom angle uses the numeric angle below relative to the camera: 0° is "
-            "backward, 180° is forward, and 90° is left.",
-            kRupeeSlideDriftOverrideModes);
-        config_int_select(leftPane, rightPane,
-            getSettings().game.rupeeSlideDriftAngle,
-            "Custom Slide Angle",
-            "Used when Drift Direction Override is Custom angle. The angle is camera-relative: "
-            "0° backward, 90° left, 180° forward, 270° right.",
-            0, 359, 5, {}, {}, "°");
-        add_speedrun_disabled_option(leftPane, rightPane,
-            getSettings().game.rupeeSlideCustomDriftSpeedEnabled,
-            "Enable Custom Drift Speed",
-            "Enables exact pickup-slide movement per animation cycle. Turning this off restores "
-            "vanilla movement without changing the selected direction override.");
-        config_enum_select(leftPane, rightPane,
-            getSettings().game.rupeeSlideDriftDistance,
-            "Custom Drift Speed",
-            "Sets the exact distance moved per completed pickup animation cycle. This creates "
-            "movement even when vanilla drift is zero. Disable Custom Drift Speed for vanilla.",
-            kRupeeSlideDriftDistanceModes, {},
-            [] {
-                return speedrun::isActive() ||
-                       !getSettings().game.rupeeSlideCustomDriftSpeedEnabled.getValue();
+        leftPane.register_control(
+            leftPane.add_group_button({.text = "Open Rupee Slide Menu"}).on_pressed([this] {
+                push(std::make_unique<RupeeSlideWindow>());
+            }),
+            rightPane, [](Pane& pane) {
+                pane.clear();
+                pane.add_text("Opens the menu with every rupee slide option.");
             });
-        config_enum_select(leftPane, rightPane,
-            getSettings().game.rupeeSlidePickupAnimation,
-            "Pickup Slide Animation",
-            "Changes Link's holding pose during the pickup slide only. Vanilla preserves the "
-            "original rupee-holding animation.",
-            kRupeeSlidePickupAnimationModes);
-        config_int_select(leftPane, rightPane,
-            getSettings().game.rupeeSlideSixSevenSpeed,
-            "6-7 Gesture Speed",
-            "Adjusts only the procedural 6-7 arm motion. It does not change animation playback, "
-            "root motion, or slide displacement.",
-            25, 300, 5,
-            [] {
-                return speedrun::isActive() ||
-                       getSettings().game.rupeeSlidePickupAnimation.getValue() !=
-                           RupeeSlidePickupAnimation::SixSeven;
-            }, {}, "%");
-        six_seven_classic_option(leftPane, rightPane);
-        leftPane.add_section("Pickup Rupee");
-        rupee_slide_rupee_controls(*this, leftPane, rightPane);
-        add_speedrun_disabled_option(leftPane, rightPane,
-            getSettings().game.rupeeSlideDriftHop,
-            "Loop Hop Movement",
-            "Applies redirected movement once per pickup-animation loop, reproducing the old "
-            "hop behavior. Off applies movement smoothly every frame.");
-        add_speedrun_disabled_option(leftPane, rightPane,
-            getSettings().game.rupeeSlideVanillaAngleCorrection,
-            "Vanilla Angle Correction (Debug)",
-            "Uses Link's visual shape angle as the source of pickup-slide root motion, matching "
-            "the vanilla position code. Disable to compare against the previous override logic.");
-        add_speedrun_disabled_option(leftPane, rightPane,
-            getSettings().game.showRupeeSlideDriftArrow,
-            "Show Drift Direction Arrow",
-            "Draws a non-interactive 3D arrow above Link showing the predicted natural drift or "
-            "the selected camera-relative override direction.");
-        config_int_select(leftPane, rightPane,
-            getSettings().game.rupeeSlideDriftArrowThickness,
-            "Drift Arrow Thickness",
-            "Adjusts the line thickness of the 3D drift direction arrow.",
-            1, 20, 1, [] { return speedrun::isActive(); });
-        auto& driftArrowColor = leftPane.add_child<ColorInput>(ColorInput::Props{
-            .key = "Drift Arrow Color",
-            .getValue = [] { return getSettings().game.rupeeSlideDriftArrowColor.getValue(); },
-            .setValue = [](Rml::String value) {
-                getSettings().game.rupeeSlideDriftArrowColor.setValue(std::move(value));
-                config::save();
-            },
-            .isDisabled = [] { return speedrun::isActive(); },
-            .isModified = [] {
-                const auto& setting = getSettings().game.rupeeSlideDriftArrowColor;
-                return setting.getValue() != setting.getDefaultValue();
-            },
-            .presets = {"00ffff", "ffffff", "ff4040", "40ff40", "ffff40", "ff40ff"},
-        });
-        leftPane.register_control(driftArrowColor, rightPane, [](Pane& pane) {
-            pane.clear();
-            pane.add_text("Chooses the color of the 3D drift direction arrow.");
-        });
 #if DUSK_LEGACY_PRACTICE_TOOLS
+        leftPane.add_section("Practice");
         add_speedrun_disabled_option(leftPane, rightPane, getSettings().game.areaReload,
             "Area Reload (L+R+Start+A)",
             "Reloads the current area at its last entrance while preserving temporary area state.");
@@ -2760,163 +2845,29 @@ SettingsWindow::SettingsWindow(bool prelaunch) : mPrelaunch(prelaunch) {
 #endif
     });
 
+    // The rupee slide options live in their own window, so build them once here to make them
+    // available to Favorites. Loading the first tab below clears them again.
+    {
+        Pane leftPane(mContentRoot, Pane::Type::Controlled);
+        Pane rightPane(mContentRoot, Pane::Type::Uncontrolled);
+        for (size_t i = 0; i < kRupeeSlideTabNames.size(); ++i) {
+            build_rupee_slide_tab(*this, static_cast<RupeeSlideTab>(i), leftPane, rightPane);
+        }
+    }
+
     // Favorite entries are registered while their tabs are built. Build every tab once so the
     // Favorites tab has the complete list the first time it opens.
     mTabBar->initialize_callbacks();
 }
 
-RupeeSlideWindow::RupeeSlideWindow() : Window(Window::Props{.tabBar = false}) {
-    set_content([this](Rml::Element* content) {
-        auto& leftPane = add_child<Pane>(content, Pane::Type::Controlled);
-        auto& rightPane = add_child<Pane>(content, Pane::Type::Uncontrolled);
-
-        leftPane.add_section("Quick Tools");
-        add_speedrun_disabled_option(leftPane, rightPane, getSettings().game.enableTurboKeybind,
-            "Turbo Key (Tab)", "Enables the Tab key used to speed up rupee-slide testing.");
-        config_bool_select(leftPane, rightPane, getSettings().game.turboToggleMode,
-            {.key = "Turbo Toggle Mode",
-                .helpText = "Press Tab to toggle turbo speed instead of holding it.",
-                .isDisabled = [] {
-                    return speedrun::isActive() ||
-                           !getSettings().game.enableTurboKeybind.getValue();
-                }});
-        add_speedrun_disabled_option(leftPane, rightPane, getSettings().game.enableMoveLinkCombo,
-            "Move Link (L+R+Y)",
-            "Enables the L+R+Y button combo to toggle freely repositioning Link.");
-        add_speedrun_disabled_option(leftPane, rightPane, getSettings().game.enableTeleportCombo,
-            "Teleport (R+D-pad Up/Down)",
-            "R+D-pad Up stores Link's current position.<br/>"
-            "R+D-pad Down teleports Link back to it.");
-        config_bool_select(leftPane, rightPane,
-            getSettings().game.rupeeSlideCalculatorOverlayVisible,
-            {.key = "Calculator Overlay",
-                .helpText = "Shows or hides the rupee-slide calculator overlay. Start+Y also "
-                            "toggles it."});
-
-        leftPane.add_section("Overlays");
-        config_enum_select(leftPane, rightPane, getSettings().game.rupeeSlideOverlayMode,
-            "Left Overlay Renderer",
-            "Choose whether the L+Start position/drift overlay is drawn with ImGui, the original "
-            "in-game renderer, or both.",
-            kRupeeSlideOverlayModes);
-        config_int_select(leftPane, rightPane, getSettings().game.rupeeSlideOverlayOffsetX,
-            "Left Overlay X Offset",
-            "Moves the left position/drift overlay horizontally. Positive values move it right; "
-            "negative values move it left.",
-            -1000, 2000, 5, [] { return speedrun::isActive(); }, {}, " px");
-        config_int_select(leftPane, rightPane, getSettings().game.rupeeSlideOverlayOffsetY,
-            "Left Overlay Y Offset",
-            "Moves the left position/drift overlay vertically. Positive values move it down; "
-            "negative values move it up.",
-            -1000, 2000, 5, [] { return speedrun::isActive(); }, {}, " px");
-        config_int_select(leftPane, rightPane,
-            getSettings().game.rupeeSlideDriftDecimalPlaces, "Drift F/R Decimals",
-            "Controls the number of decimal places shown for the F and R drift values.", 0, 6,
-            1);
-        add_speedrun_disabled_option(leftPane, rightPane,
-            getSettings().game.rupeeSlideShowDriftComponents, "Show Drift F/R Values",
-            "Shows the numeric F and R components beside the drift direction.");
-        config_enum_select(leftPane, rightPane,
-            getSettings().game.rupeeSlideCalculatorOverlayMode,
-            "Calculator Overlay Renderer",
-            "Choose whether the rupee-slide calculator is drawn with ImGui, the original in-game "
-            "renderer, or both.",
-            kRupeeSlideOverlayModes);
-
-        leftPane.add_section("Slide Messages");
-        config_enum_select(leftPane, rightPane, getSettings().game.rupeeSlideMessagePosition,
-            "Message Position",
-            "Chooses where the message appears when a slide can't start. Normal is the top center "
-            "of the screen. Custom is the spot you pick with Drag to Move.",
-            kRupeeSlideMessagePositions,
-            std::function<void(RupeeSlideMessagePosition)>(
-                [](RupeeSlideMessagePosition) { preview_slide_message(); }));
-        auto& moveMessage = leftPane.add_group_button(GroupButton::Props{
-            .text = "Drag to Move",
+RupeeSlideWindow::RupeeSlideWindow() {
+    for (size_t i = 0; i < kRupeeSlideTabNames.size(); ++i) {
+        add_tab(kRupeeSlideTabNames[i], [this, i](Rml::Element* content) {
+            auto& leftPane = add_child<Pane>(content, Pane::Type::Controlled);
+            auto& rightPane = add_child<Pane>(content, Pane::Type::Uncontrolled);
+            build_rupee_slide_tab(*this, static_cast<RupeeSlideTab>(i), leftPane, rightPane);
         });
-        leftPane.register_control(
-            moveMessage.on_pressed([this] { push(std::make_unique<SlideMessageEditor>()); }),
-            rightPane, [](Pane& pane) {
-                pane.clear();
-                pane.add_text("Drag the message to any spot on the screen, then press Save. You "
-                              "can also move it with the D-pad.");
-            });
-
-        leftPane.add_section("Drift Override");
-        config_enum_select(leftPane, rightPane, getSettings().game.rupeeSlideDriftOverride,
-            "Drift Direction Override",
-            "Redirects each completed rupee-pickup slide loop relative to the gameplay camera "
-            "without changing Link's facing angle. Backward moves toward the back/top of the "
-            "screen; Forward moves toward the front/bottom. Off preserves original behavior.",
-            kRupeeSlideDriftOverrideModes);
-        config_int_select(leftPane, rightPane, getSettings().game.rupeeSlideDriftAngle,
-            "Custom Slide Angle",
-            "Used for Custom angle: 0° backward, 90° left, 180° forward, 270° right.", 0, 359,
-            5, {}, {}, "°");
-        add_speedrun_disabled_option(leftPane, rightPane,
-            getSettings().game.rupeeSlideCustomDriftSpeedEnabled,
-            "Enable Custom Drift Speed",
-            "Enables exact movement per animation cycle. Off always restores vanilla movement.");
-        config_enum_select(leftPane, rightPane,
-            getSettings().game.rupeeSlideDriftDistance, "Custom Drift Speed",
-            "Sets exact movement per animation cycle, including when vanilla drift is zero. "
-            "Disable the toggle for vanilla movement.",
-            kRupeeSlideDriftDistanceModes, {},
-            [] {
-                return speedrun::isActive() ||
-                       !getSettings().game.rupeeSlideCustomDriftSpeedEnabled.getValue();
-            });
-        rupee_slide_animation_tuner_control(*this, leftPane, rightPane);
-        config_int_select(leftPane, rightPane,
-            getSettings().game.rupeeSlideSixSevenSpeed, "6-7 Gesture Speed",
-            "Changes only the 6-7 arm-cycle speed and never changes slide displacement.",
-            25, 300, 5,
-            [] {
-                return speedrun::isActive() ||
-                       getSettings().game.rupeeSlidePickupAnimation.getValue() !=
-                           RupeeSlidePickupAnimation::SixSeven;
-            }, {}, "%");
-        six_seven_classic_option(leftPane, rightPane);
-
-        leftPane.add_section("Pickup Rupee");
-        rupee_slide_rupee_controls(*this, leftPane, rightPane);
-        add_speedrun_disabled_option(leftPane, rightPane,
-            getSettings().game.rupeeSlideDriftHop, "Loop Hop Movement",
-            "Reproduces the old once-per-animation-loop hop. Off redirects movement smoothly.");
-        add_speedrun_disabled_option(leftPane, rightPane,
-            getSettings().game.rupeeSlideVanillaAngleCorrection,
-            "Vanilla Angle Correction (Debug)",
-            "Uses Link's visual shape angle for vanilla-matched root-motion redirection. Disable "
-            "to compare against the previous override logic.");
-
-        leftPane.add_section("Direction Arrow");
-        add_speedrun_disabled_option(leftPane, rightPane,
-            getSettings().game.showRupeeSlideDriftArrow, "Show Drift Direction Arrow",
-            "Draws a 3D arrow above Link showing the predicted natural drift or selected override "
-            "direction.");
-        config_int_select(leftPane, rightPane,
-            getSettings().game.rupeeSlideDriftArrowThickness, "Drift Arrow Thickness",
-            "Adjusts the line thickness of the 3D drift direction arrow.", 1, 20, 1,
-            [] { return speedrun::isActive(); });
-        auto& driftArrowColor = leftPane.add_child<ColorInput>(ColorInput::Props{
-            .key = "Drift Arrow Color",
-            .getValue = [] { return getSettings().game.rupeeSlideDriftArrowColor.getValue(); },
-            .setValue = [](Rml::String value) {
-                getSettings().game.rupeeSlideDriftArrowColor.setValue(std::move(value));
-                config::save();
-            },
-            .isDisabled = [] { return speedrun::isActive(); },
-            .isModified = [] {
-                const auto& setting = getSettings().game.rupeeSlideDriftArrowColor;
-                return setting.getValue() != setting.getDefaultValue();
-            },
-            .presets = {"00ffff", "ffffff", "ff4040", "40ff40", "ffff40", "ff40ff"},
-        });
-        leftPane.register_control(driftArrowColor, rightPane, [](Pane& pane) {
-            pane.clear();
-            pane.add_text("Chooses the color of the 3D drift direction arrow.");
-        });
-    });
+    }
 }
 
 SettingsWindow::~SettingsWindow() {
