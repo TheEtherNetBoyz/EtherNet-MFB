@@ -219,6 +219,9 @@ UserSettings g_userSettings = {
         .rupeeSlideShowDriftComponents {"game.rupeeSlideShowDriftComponents", true},
         .rupeeSlideCalculatorOverlayMode {"game.rupeeSlideCalculatorOverlayMode", RupeeSlideOverlayMode::ImGui},
         .rupeeSlideCalculatorOverlayVisible {"game.rupeeSlideCalculatorOverlayVisible", false},
+        .rupeeSlideMessagePosition {"game.rupeeSlideMessagePosition", RupeeSlideMessagePosition::Normal},
+        .rupeeSlideMessageX {"game.rupeeSlideMessageX", 50.0f},
+        .rupeeSlideMessageY {"game.rupeeSlideMessageY", 3.0f},
         .rupeeSlideDriftOverride {"game.rupeeSlideDriftOverride", RupeeSlideDriftOverride::Off},
         .rupeeSlideDriftAngle {"game.rupeeSlideDriftAngle", 0},
         .rupeeSlideCustomDriftSpeedEnabled {"game.rupeeSlideCustomDriftSpeedEnabled", false},
@@ -576,6 +579,9 @@ void registerSettings() {
     Register(g_userSettings.game.rupeeSlideShowDriftComponents);
     Register(g_userSettings.game.rupeeSlideCalculatorOverlayMode);
     Register(g_userSettings.game.rupeeSlideCalculatorOverlayVisible);
+    Register(g_userSettings.game.rupeeSlideMessagePosition);
+    Register(g_userSettings.game.rupeeSlideMessageX);
+    Register(g_userSettings.game.rupeeSlideMessageY);
     Register(g_userSettings.game.rupeeSlideDriftOverride);
     Register(g_userSettings.game.rupeeSlideDriftAngle);
     Register(g_userSettings.game.rupeeSlideCustomDriftSpeedEnabled);

@@ -1,0 +1,37 @@
+slide-message {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: flex;
+    flex-flow: row;
+    align-items: center;
+    gap: 8dp;
+    padding: 6dp 15dp;
+    border-width: 1dp;
+    border-color: var(--toast-border-color);
+    border-radius: 18dp;
+    background-color: rgba(var(--color-surface-rgb), 80%);
+    font-size: 16dp;
+    line-height: 1.2;
+    white-space: nowrap;
+    filter: opacity(0);
+    transition: filter 0.15s cubic-in-out;
+}
+
+slide-message[open] {
+    filter: opacity(1);
+}
+
+slide-message-dot {
+    display: block;
+    flex: 0 0 7dp;
+    width: 7dp;
+    height: 7dp;
+    border-radius: 4dp;
+    background-color: var(--toast-border-color);
+}
+
+slide-message-text {
+    display: block;
+    flex: 0 0 auto;
+}

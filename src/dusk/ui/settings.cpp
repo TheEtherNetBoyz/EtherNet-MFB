@@ -13,6 +13,7 @@
 #include "pane.hpp"
 #include "prelaunch.hpp"
 #include "saves_window.hpp"
+#include "slide_message_editor.hpp"
 #include "touch_controls_editor.hpp"
 #include "touch_controls_common.hpp"
 #include "ui.hpp"
@@ -115,6 +116,16 @@ constexpr std::array kRupeeSlideOverlayModes = {
     "ImGui",
     "In-game",
     "Both",
+};
+
+constexpr std::array kRupeeSlideMessagePositions = {
+    "Normal",
+    "Top Left",
+    "Top Right",
+    "Bottom Left",
+    "Bottom Center",
+    "Bottom Right",
+    "Custom",
 };
 
 constexpr std::array kRupeeSlideDriftOverrideModes = {
@@ -3129,6 +3140,25 @@ RupeeSlideWindow::RupeeSlideWindow() : Window(Window::Props{.tabBar = false}) {
             "Choose whether the rupee-slide calculator is drawn with ImGui, the original in-game "
             "renderer, or both.",
             kRupeeSlideOverlayModes);
+
+        leftPane.add_section("Slide Messages");
+        config_enum_select(leftPane, rightPane, getSettings().game.rupeeSlideMessagePosition,
+            "Message Position",
+            "Chooses where the message appears when a slide can't start. Normal is the top center "
+            "of the screen. Custom is the spot you pick with Drag to Move.",
+            kRupeeSlideMessagePositions,
+            std::function<void(RupeeSlideMessagePosition)>(
+                [](RupeeSlideMessagePosition) { preview_slide_message(); }));
+        auto& moveMessage = leftPane.add_group_button(GroupButton::Props{
+            .text = "Drag to Move",
+        });
+        leftPane.register_control(
+            moveMessage.on_pressed([this] { push(std::make_unique<SlideMessageEditor>()); }),
+            rightPane, [](Pane& pane) {
+                pane.clear();
+                pane.add_text("Drag the message to any spot on the screen, then press Save. You "
+                              "can also move it with the D-pad.");
+            });
 
         leftPane.add_section("Drift Override");
         config_enum_select(leftPane, rightPane, getSettings().game.rupeeSlideDriftOverride,

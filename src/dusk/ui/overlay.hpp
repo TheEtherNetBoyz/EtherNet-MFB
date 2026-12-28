@@ -18,6 +18,7 @@ protected:
 
 private:
     void update_pipeline_progress();
+    void update_slide_message();
 
     Rml::Element* mFpsCounter = nullptr;
     Rml::Element* mPipelineProgress = nullptr;
@@ -29,6 +30,9 @@ private:
     Rml::Element* mSpeedrunRta = nullptr;
     Rml::Element* mSpeedrunIgt = nullptr;
     Rml::Element* mModsDisplay = nullptr;
+    Rml::Element* mSlideMessage = nullptr;
+    Rml::Element* mSlideMessageText = nullptr;
+    Rml::String mShownSlideMessage;
     clock::time_point mCurrentToastStartTime;
     clock::time_point mMenuNotificationStartTime;
     clock::time_point mPipelineProgressStartTime;

@@ -654,6 +654,24 @@ void push_toast(Toast toast) noexcept {
     sToasts.push_back(std::move(toast));
 }
 
+namespace {
+constexpr auto kSlideMessageDuration = std::chrono::seconds(2);
+SlideMessage sSlideMessage;
+}  // namespace
+
+void show_slide_message(Rml::String text) noexcept {
+    sSlideMessage.text = std::move(text);
+    sSlideMessage.hideTime = clock::now() + kSlideMessageDuration;
+}
+
+void hide_slide_message() noexcept {
+    sSlideMessage.hideTime = {};
+}
+
+const SlideMessage& get_slide_message() noexcept {
+    return sSlideMessage;
+}
+
 std::deque<Toast>& get_toasts() noexcept {
     return sToasts;
 }

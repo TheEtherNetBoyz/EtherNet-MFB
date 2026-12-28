@@ -138,6 +138,15 @@ NavCommand map_nav_event(const Rml::Event& event) noexcept;
 Insets safe_area_insets(Rml::Context* context) noexcept;
 
 void push_toast(Toast toast) noexcept;
+
+// One-line rupee slide message. A new message replaces the current one instead of queueing.
+struct SlideMessage {
+    Rml::String text;
+    clock::time_point hideTime;
+};
+void show_slide_message(Rml::String text) noexcept;
+void hide_slide_message() noexcept;
+const SlideMessage& get_slide_message() noexcept;
 std::deque<Toast>& get_toasts() noexcept;
 void show_menu_notification() noexcept;
 bool consume_menu_notification_request() noexcept;

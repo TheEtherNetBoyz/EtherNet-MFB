@@ -1,0 +1,75 @@
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-family-body);
+    font-weight: normal;
+    color: var(--color-text);
+    background-color: rgba(4, 6, 8, 34%);
+    z-index: 8;
+}
+
+slide-message {
+    z-index: 20;
+    cursor: move;
+}
+
+slide-message:hover,
+slide-message.dragging {
+    border-color: rgb(255, 232, 128);
+}
+
+editor-panel {
+    display: flex;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 90dp;
+    margin-top: -45dp;
+    flex-direction: column;
+    align-items: center;
+    gap: 12dp;
+    z-index: 10;
+}
+
+editor-hint {
+    display: block;
+    padding: 4dp 12dp;
+    border-radius: var(--radius-panel);
+    background-color: rgba(var(--color-surface-rgb), 80%);
+    font-size: 16dp;
+    line-height: 1.2;
+}
+
+editor-buttons {
+    display: flex;
+    gap: var(--space-sm);
+}
+
+editor-buttons button {
+    display: block;
+    width: 130dp;
+    height: 44dp;
+    line-height: 44dp;
+    padding: 0;
+    text-align: center;
+    font-size: var(--font-size-xl);
+    border-width: 1dp;
+    border-color: rgba(255, 255, 255, 26%);
+    border-radius: var(--radius-panel);
+    background-color: rgba(17, 19, 24, 88%);
+    cursor: pointer;
+}
+
+editor-buttons button.primary {
+    border-color: rgba(255, 232, 128, 70%);
+    background-color: rgba(96, 82, 38, 90%);
+}
+
+editor-buttons button:hover,
+editor-buttons button:focus-visible {
+    border-color: rgb(255, 244, 190);
+    background-color: rgba(78, 85, 96, 92%);
+}

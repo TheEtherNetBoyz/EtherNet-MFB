@@ -113,6 +113,16 @@ enum class RupeeSlideOverlayMode : u8 {
     Both = 2,
 };
 
+enum class RupeeSlideMessagePosition : u8 {
+    Normal = 0,
+    TopLeft = 1,
+    TopRight = 2,
+    BottomLeft = 3,
+    BottomCenter = 4,
+    BottomRight = 5,
+    Custom = 6,
+};
+
 enum class RupeeSlideDriftOverride : u8 {
     Off = 0,
     Forward = 1,
@@ -342,6 +352,12 @@ template <>
 struct ConfigEnumRange<RupeeSlideOverlayMode> {
     static constexpr auto min = RupeeSlideOverlayMode::ImGui;
     static constexpr auto max = RupeeSlideOverlayMode::Both;
+};
+
+template <>
+struct ConfigEnumRange<RupeeSlideMessagePosition> {
+    static constexpr auto min = RupeeSlideMessagePosition::Normal;
+    static constexpr auto max = RupeeSlideMessagePosition::Custom;
 };
 
 template <>
@@ -593,6 +609,9 @@ struct UserSettings {
         ConfigVar<bool> rupeeSlideShowDriftComponents;
         ConfigVar<RupeeSlideOverlayMode> rupeeSlideCalculatorOverlayMode;
         ConfigVar<bool> rupeeSlideCalculatorOverlayVisible;
+        ConfigVar<RupeeSlideMessagePosition> rupeeSlideMessagePosition;
+        ConfigVar<float> rupeeSlideMessageX;
+        ConfigVar<float> rupeeSlideMessageY;
         ConfigVar<RupeeSlideDriftOverride> rupeeSlideDriftOverride;
         ConfigVar<int> rupeeSlideDriftAngle;
         ConfigVar<bool> rupeeSlideCustomDriftSpeedEnabled;

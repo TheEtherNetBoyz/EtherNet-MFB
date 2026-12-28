@@ -2,6 +2,7 @@
 
 #include "controller_config.hpp"
 #include "popover.hpp"
+#include "slide_message_editor.hpp"
 #include "window.hpp"
 
 #include "dusk/achievements.h"
@@ -36,6 +37,7 @@ const Rml::String kDocumentSource = R"RML(
 <head>
     <link type="text/rcss" href="res/rml/theme.rcss" />
     <link type="text/rcss" href="res/rml/overlay.rcss" />
+    <link type="text/rcss" href="res/rml/slide_message.rcss" />
 </head>
 <body>
     <fps id="fps" />
@@ -52,6 +54,10 @@ const Rml::String kDocumentSource = R"RML(
     </speedrun-timer>
     <mods-display id="mods-display">
     </mods-display>
+    <slide-message id="slide-message">
+        <slide-message-dot />
+        <slide-message-text id="slide-message-text" />
+    </slide-message>
 </body>
 </rml>
 )RML";
@@ -221,6 +227,8 @@ Overlay::Overlay() : Document(kDocumentSource, true, DocumentScope::Overlay) {
     mSpeedrunRta = mDocument->GetElementById("speedrun-rta");
     mSpeedrunIgt = mDocument->GetElementById("speedrun-igt");
     mModsDisplay = mDocument->GetElementById("mods-display");
+    mSlideMessage = mDocument->GetElementById("slide-message");
+    mSlideMessageText = mDocument->GetElementById("slide-message-text");
 
     listen(mDocument, Rml::EventId::Focus, [](Rml::Event&) { Log.warn("Overlay received focus"); });
     listen(mDocument, Rml::EventId::Transitionend, [this](Rml::Event& event) {
@@ -390,6 +398,8 @@ void Overlay::update() {
         mMenuNotificationStartTime = clock::now();
     }
 
+    update_slide_message();
+
     auto& toasts = get_toasts();
     if (mCurrentToast == nullptr) {
         if (!toasts.empty()) {
@@ -422,6 +432,25 @@ void Overlay::update() {
             mCurrentToast->SetPseudoClass("opened", true);
         }
     }
+}
+
+void Overlay::update_slide_message() {
+    if (mSlideMessage == nullptr || mSlideMessageText == nullptr) {
+        return;
+    }
+
+    const auto& message = get_slide_message();
+    if (clock::now() >= message.hideTime) {
+        mSlideMessage->RemoveAttribute("open");
+        return;
+    }
+    if (mShownSlideMessage != message.text) {
+        mShownSlideMessage = message.text;
+        set_text_content(mSlideMessageText, message.text);
+    }
+
+    place_slide_message(mSlideMessage, slide_message_position());
+    mSlideMessage->SetAttribute("open", "");
 }
 
 void Overlay::update_pipeline_progress() {

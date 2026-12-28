@@ -19,6 +19,7 @@
 #include "dusk/main.h"
 #include "dusk/rupee_slide_tools.hpp"
 #include "dusk/settings.h"
+#include "dusk/ui/ui.hpp"
 #include "m_Do/m_Do_controller_pad.h"
 
 #include "JSystem/JKernel/JKRHeap.h"
@@ -43,6 +44,7 @@ namespace dusk {
         constexpr int kSlideStableFrames = 4;
         constexpr int kSlideMaxCameraFrames = 120;
         constexpr int kSlideWaitTimeoutFrames = 300;
+        constexpr int kSlideBlockedNoticeFrames = 5;
         constexpr int kSlideRecordingVersion = 1;
 
         struct RelativeCameraFrame {
@@ -71,8 +73,13 @@ namespace dusk {
             int stableCameraFrames = 0;
             bool snapshotValid = false;
             bool cameraMoved = false;
+            // Set once a held combo has been acted on, so it needs a release before it can run again.
             bool aComboLatched = false;
             bool bComboLatched = false;
+            // The rupee this tool spawned. Other pickups of the same type belong to the game.
+            fpc_ProcID rupeeId = fpcM_ERROR_PROCESS_ID_e;
+            int blockedFrames = 0;
+            const char* shownBlockReason = nullptr;
             bool persistenceLoaded = false;
             std::uint64_t persistenceSequence = 0;
         };
@@ -854,10 +861,30 @@ namespace dusk {
             }
         }
 
-        bool canStartRupeeSlide(daAlink_c* player) {
-            return player != nullptr && !dComIfGp_event_runCheck() && !dComIfGp_isPauseFlag() &&
-                   fopAcM_SearchByName(fpcNm_Obj_LifeContainer_e) == nullptr &&
-                   fopAcM_SearchByName(fpcNm_Demo_Item_e) == nullptr;
+        bool slideRupeeExists() {
+            const fpc_ProcID id = s_rupeeSlide.rupeeId;
+            return id != fpcM_ERROR_PROCESS_ID_e &&
+                   (fpcM_IsCreating(id) || fopAcM_SearchByID(id) != nullptr);
+        }
+
+        // Returns why a slide cannot start right now, or nullptr if it can.
+        const char* getSlideBlockReason(daAlink_c* player) {
+            if (player == nullptr) {
+                return "Link isn't loaded yet.";
+            }
+            if (dComIfGp_isPauseFlag()) {
+                return "The game is paused.";
+            }
+            if (slideRupeeExists()) {
+                return "The last slide rupee is still active.";
+            }
+            if (fopAcM_SearchByName(fpcNm_Demo_Item_e) != nullptr) {
+                return "An item is being shown.";
+            }
+            if (dComIfGp_event_runCheck()) {
+                return "A cutscene or message is playing.";
+            }
+            return nullptr;
         }
 
         bool spawnRepeatableGreenRupee(daAlink_c* player) {
@@ -878,6 +905,7 @@ namespace dusk {
                 fpcNm_Obj_LifeContainer_e, kRepeatableGreenRupeeParams,
                 &position, fopAcM_GetRoomNo(player), &angle, &scale, -1);
             fpcLy_SetCurrentLayer(savedLayer);
+            s_rupeeSlide.rupeeId = id;
             return id != fpcM_ERROR_PROCESS_ID_e;
         }
 
@@ -891,6 +919,8 @@ namespace dusk {
 
             if (spawnRepeatableGreenRupee(player)) {
                 s_rupeeSlide.phase = RupeeSlidePhase::CaptureWaiting;
+            } else {
+                ui::show_slide_message("Slide didn't start: the rupee couldn't be created.");
             }
         }
 
@@ -910,6 +940,7 @@ namespace dusk {
                 s_rupeeSlide.phase = RupeeSlidePhase::ReplayWaiting;
             } else {
                 applyRelativeCamera(camera, previousCamera, cXyz::Zero);
+                ui::show_slide_message("Slide didn't start: the rupee couldn't be created.");
             }
         }
 
@@ -976,6 +1007,9 @@ namespace dusk {
                     s_rupeeSlide.phase = RupeeSlidePhase::Idle;
                 } else if (s_rupeeSlide.waitFrames >= kSlideWaitTimeoutFrames) {
                     s_rupeeSlide.phase = RupeeSlidePhase::Idle;
+                    if (s_rupeeSlide.presentationFrames == 0) {
+                        ui::show_slide_message("Slide didn't start: Link never picked up the rupee.");
+                    }
                 }
                 return;
             }
@@ -1004,6 +1038,7 @@ namespace dusk {
             } else if (s_rupeeSlide.presentationFrames == 0 &&
                        s_rupeeSlide.waitFrames >= kSlideWaitTimeoutFrames) {
                 s_rupeeSlide.phase = RupeeSlidePhase::Idle;
+                ui::show_slide_message("Slide didn't start: Link never picked up the rupee.");
             }
         }
 
@@ -1026,21 +1061,58 @@ namespace dusk {
                 return;
             }
 
-            if (captureHeld && !s_rupeeSlide.aComboLatched &&
-                canStartRupeeSlide(player)) {
-                // The replay location belongs to this recording. Save it now instead
-                // of waiting for the periodic position logger, which can take 20 minutes.
-                if (SaveCurrentRupeeSlidePosition()) {
-                    beginSlideCapture(player, camera);
-                }
-            } else if (replayHeld && !s_rupeeSlide.bComboLatched &&
-                       s_rupeeSlide.snapshotValid && hasLoggedPosition &&
-                       canStartRupeeSlide(player)) {
-                beginSlideReplay(player, camera, loggedPosition, loggedAngle);
+            if (!captureHeld) {
+                s_rupeeSlide.aComboLatched = false;
+            }
+            if (!replayHeld) {
+                s_rupeeSlide.bComboLatched = false;
             }
 
-            s_rupeeSlide.aComboLatched = captureHeld;
-            s_rupeeSlide.bComboLatched = replayHeld;
+            // A blocked combo stays pending, so holding it starts the slide as soon as it is allowed.
+            const bool capturePending = captureHeld && !s_rupeeSlide.aComboLatched;
+            const bool replayPending =
+                !capturePending && replayHeld && !s_rupeeSlide.bComboLatched;
+            if (!capturePending && !replayPending) {
+                s_rupeeSlide.blockedFrames = 0;
+                s_rupeeSlide.shownBlockReason = nullptr;
+                return;
+            }
+
+            const char* blockReason = nullptr;
+            if (replayPending && !s_rupeeSlide.snapshotValid) {
+                blockReason = "No slide has been recorded yet.";
+            } else if (replayPending && !hasLoggedPosition) {
+                blockReason = "No slide is recorded in this area.";
+            } else {
+                blockReason = getSlideBlockReason(player);
+            }
+
+            // The replay location belongs to this recording. Save it now instead
+            // of waiting for the periodic position logger, which can take 20 minutes.
+            if (blockReason == nullptr && capturePending && !SaveCurrentRupeeSlidePosition()) {
+                blockReason = "The area is still loading.";
+            }
+
+            if (blockReason != nullptr) {
+                // Skip blocks that clear within a few frames, and show each reason once per press.
+                if (++s_rupeeSlide.blockedFrames >= kSlideBlockedNoticeFrames &&
+                    s_rupeeSlide.shownBlockReason != blockReason) {
+                    s_rupeeSlide.shownBlockReason = blockReason;
+                    ui::show_slide_message(blockReason);
+                }
+                return;
+            }
+
+            s_rupeeSlide.blockedFrames = 0;
+            s_rupeeSlide.shownBlockReason = nullptr;
+            ui::hide_slide_message();
+            if (capturePending) {
+                s_rupeeSlide.aComboLatched = true;
+                beginSlideCapture(player, camera);
+            } else {
+                s_rupeeSlide.bComboLatched = true;
+                beginSlideReplay(player, camera, loggedPosition, loggedAngle);
+            }
         }
     }
 
