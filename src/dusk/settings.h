@@ -610,6 +610,7 @@ struct UserSettings {
         ConfigVar<RupeeSlideOverlayMode> rupeeSlideCalculatorOverlayMode;
         ConfigVar<bool> rupeeSlideCalculatorOverlayVisible;
         ConfigVar<RupeeSlideMessagePosition> rupeeSlideMessagePosition;
+        ConfigVar<bool> rupeeSlideFullWidthTextBox;
         ConfigVar<float> rupeeSlideMessageX;
         ConfigVar<float> rupeeSlideMessageY;
         ConfigVar<RupeeSlideDriftOverride> rupeeSlideDriftOverride;

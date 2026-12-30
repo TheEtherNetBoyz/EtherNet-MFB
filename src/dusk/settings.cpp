@@ -220,6 +220,7 @@ UserSettings g_userSettings = {
         .rupeeSlideCalculatorOverlayMode {"game.rupeeSlideCalculatorOverlayMode", RupeeSlideOverlayMode::ImGui},
         .rupeeSlideCalculatorOverlayVisible {"game.rupeeSlideCalculatorOverlayVisible", false},
         .rupeeSlideMessagePosition {"game.rupeeSlideMessagePosition", RupeeSlideMessagePosition::Normal},
+        .rupeeSlideFullWidthTextBox {"game.rupeeSlideFullWidthTextBox", false},
         .rupeeSlideMessageX {"game.rupeeSlideMessageX", 50.0f},
         .rupeeSlideMessageY {"game.rupeeSlideMessageY", 3.0f},
         .rupeeSlideDriftOverride {"game.rupeeSlideDriftOverride", RupeeSlideDriftOverride::Off},
@@ -585,6 +586,7 @@ void registerSettings() {
     Register(g_userSettings.game.rupeeSlideCalculatorOverlayMode);
     Register(g_userSettings.game.rupeeSlideCalculatorOverlayVisible);
     Register(g_userSettings.game.rupeeSlideMessagePosition);
+    Register(g_userSettings.game.rupeeSlideFullWidthTextBox);
     Register(g_userSettings.game.rupeeSlideMessageX);
     Register(g_userSettings.game.rupeeSlideMessageY);
     Register(g_userSettings.game.rupeeSlideDriftOverride);

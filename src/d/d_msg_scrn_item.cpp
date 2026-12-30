@@ -26,7 +26,25 @@
 
 #if TARGET_PC
 #include "dusk/interp/user_interface.h"
+#include "dusk/settings.h"
 #include "dusk/version.hpp"
+#endif
+
+#if TARGET_PC
+// The box normally keeps its 4:3 width. For rupees, match the Shield version, which draws the box at
+// 1.12x on a 608-unit canvas stretched over the whole screen (about 97% of the screen width).
+// Item 0 only gets a box from the rupee slide tool, which uses it for its repeatable green rupee.
+static f32 getItemBoxScaleX(int i_itemNo) {
+    const f32 baseScale = g_MsgObject_HIO_c.mBoxItemScaleX;
+    if (i_itemNo < dItemNo_HEART_e || i_itemNo > dItemNo_SILVER_RUPEE_e ||
+        !dusk::getSettings().game.rupeeSlideFullWidthTextBox.getValue())
+    {
+        return baseScale;
+    }
+
+    const f32 fullScale = 1.12f * mDoGph_gInf_c::getWidthF() / 608.0f;
+    return fullScale > baseScale ? fullScale : baseScale;
+}
 #endif
 
 dMsgScrnItem_c::dMsgScrnItem_c(u8 param_1, u8 param_2, JKRExpHeap* param_3) {
@@ -201,7 +219,11 @@ dMsgScrnItem_c::dMsgScrnItem_c(u8 param_1, u8 param_2, JKRExpHeap* param_3) {
     mpPmP_c = JKR_NEW CPaneMgr(mpScreen, MULTI_CHAR('n_all'), 3, NULL);
     JUT_ASSERT(389, mpPmP_c != NULL);
 
+#if TARGET_PC
+    mpPmP_c->scale(getItemBoxScaleX(mItemIndex), g_MsgObject_HIO_c.mBoxItemScaleY);
+#else
     mpPmP_c->scale(g_MsgObject_HIO_c.mBoxItemScaleX, g_MsgObject_HIO_c.mBoxItemScaleY);
+#endif
 
 #if TARGET_PC
     if (dusk::version::isRegionJpn()) {
@@ -461,7 +483,11 @@ void dMsgScrnItem_c::exec() {
         break;
 
     }
+#if TARGET_PC
+    mpPmP_c->scale(getItemBoxScaleX(mItemIndex), g_MsgObject_HIO_c.mBoxItemScaleY);
+#else
     mpPmP_c->scale(g_MsgObject_HIO_c.mBoxItemScaleX, g_MsgObject_HIO_c.mBoxItemScaleY);
+#endif
     mpMg_c[1]->translate(field_0x168 + g_MsgObject_HIO_c.mBoxItemTextPosX,
                           yOffset + (field_0x16c + g_MsgObject_HIO_c.mBoxItemTextPosY));
     mpMg_c[1]->scale(g_MsgObject_HIO_c.mBoxItemTextSizeX, g_MsgObject_HIO_c.mBoxItemTextSizeY);

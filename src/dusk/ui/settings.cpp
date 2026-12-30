@@ -1370,6 +1370,10 @@ void rupee_slide_display_tab(Window& window, Pane& leftPane, Pane& rightPane) {
     config_bool_select(leftPane, rightPane, game.rupeeSlideCalculatorOverlayVisible,
         {.key = "Calculator",
             .helpText = "Shows the rupee slide calculator. Start+Y also toggles it."});
+    config_bool_select(leftPane, rightPane, game.rupeeSlideFullWidthTextBox,
+        {.key = "Full-Width Rupee Text Box",
+            .helpText = "Stretches the text box across the screen when you pick up a rupee, like "
+                        "the Shield version. Other items keep the normal box."});
     config_enum_select(leftPane, rightPane, game.rupeeSlideMessagePosition, "Message Position",
         "Chooses where the message appears when a slide can't start. Normal is the top center "
         "of the screen. Custom is the spot you pick with Move Message.",
